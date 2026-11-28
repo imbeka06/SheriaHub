@@ -29,39 +29,42 @@ def ingest_corpus():
     conn = get_db_connection()
     cur = conn.cursor()
 
-    print("Checking existing documents...")
-    cur.execute('SELECT title FROM "LegalDocument"')
-    existing_titles = set(row[0] for row in cur.fetchall())
-    print(f"Found {len(existing_titles)} documents already in the database.")
-
     print("Loading dataset from Hugging Face...")
     dataset = load_dataset("MakiniAI/kenya-law-corpus", split="train", streaming=True)
     
     count = 0
+    processed_titles = set()
     
     for row in dataset:
         text = row['text']
         metadata = row['metadata'] 
         title = metadata.get('title', 'Unknown Kenyan Legal Document')
 
-        if title in existing_titles:
-            continue
+        # 1. Create deterministic ID based on the title
+        doc_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, title))
+        
+        # 2. Check if we've already created the Document Metadata
+        if title not in processed_titles:
+            cur.execute('SELECT id FROM "LegalDocument" WHERE id = %s', (doc_id,))
+            exists = cur.fetchone()
+            
+            if not exists:
+                cur.execute("""
+                    INSERT INTO "LegalDocument" (id, title, citation, court, "docType", "createdAt", "updatedAt")
+                    VALUES (%s, %s, %s, %s, %s, NOW(), NOW())
+                """, (doc_id, title, "HF Corpus", "Various", "CASE"))
+                conn.commit()
+            
+            processed_titles.add(title)
 
-        doc_id = str(uuid.uuid4())
         chunk_id = str(uuid.uuid4())
-        r2_key = f"chunks/{chunk_id}.txt"
+        r2_key = f"chunks/{doc_id}/{chunk_id}.txt"
         
         try:
-            # 1. Upload text to Cloudflare R2
+            # 3. Upload text to Cloudflare R2
             s3.put_object(Bucket=BUCKET, Key=r2_key, Body=text)
 
-            # 2. Insert ONLY metadata into LegalDocument
-            cur.execute("""
-                INSERT INTO "LegalDocument" (id, title, citation, court, "docType", "createdAt", "updatedAt")
-                VALUES (%s, %s, %s, %s, %s, NOW(), NOW())
-            """, (doc_id, title, "HF Corpus", "Various", "CASE"))
-            
-            # 3. Generate embedding and insert into DocumentChunk (No content!)
+            # 4. Generate embedding and insert into DocumentChunk
             embedding = model.encode(text).tolist()
             cur.execute("""
                 INSERT INTO "DocumentChunk" (id, "documentId", "r2Key", embedding)
@@ -70,7 +73,6 @@ def ingest_corpus():
             
             conn.commit()
             count += 1
-            existing_titles.add(title)
             
             if count % 100 == 0:
                 print(f"Successfully processed {count} chunks...")
