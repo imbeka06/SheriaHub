@@ -33,7 +33,7 @@ model LegalDocument {
   court       String?
   year        Int?
   docType     String   @default("CASE")
-  // We are REMOVING the content String @db.Text line
+  //  REMOVING the content String @db.Text line
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -43,12 +43,9 @@ model LegalDocument {
 model DocumentChunk {
   id          String   @id @default(uuid())
   documentId  String
-  content     String   @db.Text
-  // 1536 is the dimension size for standard embeddings (e.g., OpenAI text-embedding-3-small)
-  // chnaged to 384 to match free Hugging face model
+  r2Key       String   //  stored the Cloudflare R2 file path
   embedding   Unsupported("vector(384)")? 
   
-
   document    LegalDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
 
   @@index([documentId])
