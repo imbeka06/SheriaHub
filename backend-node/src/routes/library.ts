@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../db';
-import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'; // <-- Ensure PutObjectCommand is here
 
 // Initialize Cloudflare R2 Client
 const s3Client = new S3Client({
@@ -46,7 +46,7 @@ export default async function libraryRoutes(fastify: FastifyInstance) {
         where: { id },
         include: {
           chunks: {
-            select: { r2Key: true } // We fetch the R2 keys, not the text
+            select: { r2Key: true }
           }
         }
       });
@@ -55,7 +55,6 @@ export default async function libraryRoutes(fastify: FastifyInstance) {
         return reply.status(404).send({ error: 'Document not found' });
       }
 
-      // Fetch all chunks from R2 and combine them
       let fullContent = "";
       for (const chunk of document.chunks) {
         const command = new GetObjectCommand({
@@ -70,7 +69,7 @@ export default async function libraryRoutes(fastify: FastifyInstance) {
       return reply.send({ 
         document: {
           ...document,
-          content: fullContent // Send the combined text so the frontend doesn't break
+          content: fullContent
         } 
       });
     } catch (error) {
@@ -98,12 +97,10 @@ export default async function libraryRoutes(fastify: FastifyInstance) {
     const { content, ...metadata } = parsedBody.data;
 
     try {
-      // 1. Create the LegalDocument
       const newDoc = await prisma.legalDocument.create({
         data: metadata
       });
 
-      // 2. Chunk the text, upload to R2, and save keys to Neon
       const chunkSize = 1000;
       let chunkIndex = 0;
       
@@ -111,14 +108,12 @@ export default async function libraryRoutes(fastify: FastifyInstance) {
         const chunkText = content.slice(i, i + chunkSize);
         const r2Key = `chunks/${newDoc.id}-${chunkIndex}.txt`;
         
-        // Upload to Cloudflare R2
         await s3Client.send(new PutObjectCommand({
           Bucket: BUCKET,
           Key: r2Key,
           Body: chunkText,
         }));
 
-        // Save reference to Neon
         await prisma.documentChunk.create({
           data: { 
             documentId: newDoc.id, 

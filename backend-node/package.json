@@ -13,6 +13,7 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1179.0",
     "@fastify/cors": "^11.4.3",
     "@fastify/jwt": "^10.2.8",
     "@neondatabase/serverless": "^1.2.1",
