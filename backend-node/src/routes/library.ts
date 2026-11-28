@@ -1,19 +1,30 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../db';
-import { randomUUID } from 'crypto';
+import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 
-// Helper to split text into chunks (Roughly 1000 characters per chunk)
-function chunkText(text: string, chunkSize = 1000): string[] {
-  const chunks = [];
-  for (let i = 0; i < text.length; i += chunkSize) {
-    chunks.push(text.slice(i, i + chunkSize));
+// Initialize Cloudflare R2 Client
+const s3Client = new S3Client({
+  region: "auto",
+  endpoint: process.env.R2_ENDPOINT,
+  credentials: {
+    accessKeyId: process.env.R2_ACCESS_KEY_ID || '',
+    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || '',
   }
-  return chunks;
+});
+
+const BUCKET = process.env.R2_BUCKET_NAME || '';
+
+// Helper to convert R2 stream to string
+async function streamToString(stream: any): Promise<string> {
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  return Buffer.concat(chunks).toString('utf-8');
 }
 
 export default async function libraryRoutes(fastify: FastifyInstance) {
-  // 1. GET ALL DOCUMENTS (Protected)
+  
+  // 1. GET ALL DOCUMENTS (Metadata only)
   fastify.get('/documents', { onRequest: [fastify.authenticate] }, async (request, reply) => {
     try {
       const documents = await prisma.legalDocument.findMany({
@@ -26,7 +37,7 @@ export default async function libraryRoutes(fastify: FastifyInstance) {
     }
   });
 
-  // 2. GET A SINGLE DOCUMENT BY ID (Protected + Re-assembles Chunks)
+  // 2. GET A SINGLE DOCUMENT (Fetches text from R2 and stitches chunks)
   fastify.get('/documents/:id', { onRequest: [fastify.authenticate] }, async (request, reply) => {
     try {
       const { id } = request.params as { id: string };
@@ -35,7 +46,7 @@ export default async function libraryRoutes(fastify: FastifyInstance) {
         where: { id },
         include: {
           chunks: {
-            select: { content: true } // Fetch only the text of the chunks
+            select: { r2Key: true } // We fetch the R2 keys, not the text
           }
         }
       });
@@ -44,8 +55,17 @@ export default async function libraryRoutes(fastify: FastifyInstance) {
         return reply.status(404).send({ error: 'Document not found' });
       }
 
-      // Re-assemble the content from the chunks for the frontend
-      const fullContent = document.chunks.map(c => c.content).join("\n\n");
+      // Fetch all chunks from R2 and combine them
+      let fullContent = "";
+      for (const chunk of document.chunks) {
+        const command = new GetObjectCommand({
+          Bucket: BUCKET,
+          Key: chunk.r2Key,
+        });
+        const response = await s3Client.send(command);
+        const text = await streamToString(response.Body);
+        fullContent += text + "\n\n";
+      }
 
       return reply.send({ 
         document: {
@@ -59,7 +79,7 @@ export default async function libraryRoutes(fastify: FastifyInstance) {
     }
   });
 
-  // 3. CREATE A DOCUMENT (Protected)
+  // 3. CREATE A DOCUMENT (Uploads text to R2, saves metadata to Neon)
   fastify.post('/documents', { onRequest: [fastify.authenticate] }, async (request, reply) => {
     const docSchema = z.object({
       title: z.string(),
@@ -67,7 +87,7 @@ export default async function libraryRoutes(fastify: FastifyInstance) {
       court: z.string().optional(),
       year: z.number().optional(),
       docType: z.enum(['CASE', 'STATUTE', 'CONSTITUTION', 'JOURNAL']).default('CASE'),
-      content: z.string(), // The frontend still sends the full text
+      content: z.string(),
     });
 
     const parsedBody = docSchema.safeParse(request.body);
@@ -78,24 +98,36 @@ export default async function libraryRoutes(fastify: FastifyInstance) {
     const { content, ...metadata } = parsedBody.data;
 
     try {
-      // 1. Create the LegalDocument WITHOUT content
+      // 1. Create the LegalDocument
       const newDoc = await prisma.legalDocument.create({
         data: metadata
       });
 
-      // 2. Split the text and create the chunks
-      const textChunks = chunkText(content);
-      const chunkData = textChunks.map(chunk => ({
-        documentId: newDoc.id,
-        content: chunk,
-        // Note: Since this is a manual upload, we aren't generating embeddings here.
-        // The Python worker handles embeddings for the bulk data.
-      }));
+      // 2. Chunk the text, upload to R2, and save keys to Neon
+      const chunkSize = 1000;
+      let chunkIndex = 0;
+      
+      for (let i = 0; i < content.length; i += chunkSize) {
+        const chunkText = content.slice(i, i + chunkSize);
+        const r2Key = `chunks/${newDoc.id}-${chunkIndex}.txt`;
+        
+        // Upload to Cloudflare R2
+        await s3Client.send(new PutObjectCommand({
+          Bucket: BUCKET,
+          Key: r2Key,
+          Body: chunkText,
+        }));
 
-      // Save the chunks to the database
-      await prisma.documentChunk.createMany({
-        data: chunkData
-      });
+        // Save reference to Neon
+        await prisma.documentChunk.create({
+          data: { 
+            documentId: newDoc.id, 
+            r2Key 
+          }
+        });
+
+        chunkIndex++;
+      }
 
       return reply.status(201).send({ 
         message: 'Document and chunks added successfully', 
