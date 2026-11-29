@@ -27,6 +27,8 @@ export default function Home() {
 
   // Library State
   const [documents, setDocuments] = useState<any[]>([]);
+  const [selectedDoc, setSelectedDoc] = useState<any>(null);
+  const [searchQuery, setSearchQuery] = useState("");
 
   // AI Chat State
   const [chatInput, setChatInput] = useState("");
@@ -133,6 +135,25 @@ export default function Home() {
   const switchRole = (role: "student" | "lecturer" | "researcher" | "admin") => {
     setActiveRole(role);
     setActivePage("overview");
+  };
+
+  const openDocument = async (id: string) => {
+    try {
+      const token = localStorage.getItem("sheriahub_token");
+      const res = await fetch(`http://localhost:3001/api/v1/library/documents/${id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setSelectedDoc(data.document);
+        setActivePage("workspace"); // Jump to Research Desk
+      } else {
+        showToast("Failed to load document from R2.");
+      }
+    } catch (err) {
+      console.error(err);
+      showToast("Error fetching document.");
+    }
   };
 
   const createProject = async () => {
@@ -364,7 +385,19 @@ export default function Home() {
         <header className="topbar">
           <div className="topbar-left">
             <button className="menu-toggle" onClick={() => {}}>☰</button>
-            <div className="search"><input placeholder="Search cases, statutes…" /></div>
+            <div className="search">
+              <input 
+                placeholder="Search cases, statutes…" 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    setActivePage("library");
+                    showToast(`Searching library for "${searchQuery}"...`);
+                  }
+                }}
+              />
+            </div>
           </div>
           <div className="top-actions">
             <div className="role-switcher">
@@ -632,12 +665,27 @@ export default function Home() {
               <div className="workspace-grid">
                 <aside className="workspace-pane">
                   <h3>Navigator</h3>
-                  <div className="doc-line active"><span>▸ Main judgment.pdf</span><span className="trust-badge upload">Upload</span></div>
-                  <div className="doc-line"><span>Constitution of Kenya, 2010</span><span className="trust-badge official">Official</span></div>
+                  <div className="doc-line active">
+                    <span>▸ {selectedDoc ? selectedDoc.title : "No document selected"}</span>
+                    <span className="trust-badge verified">Selected</span>
+                  </div>
                 </aside>
-                <article className="workspace-pane">
-                  <h3>Document canvas</h3>
-                  <p><b>1.</b> This panel is the reading surface. Text selection should allow highlighting, annotation, and saving a citation directly to the research notebook.</p>
+                <article className="workspace-pane" style={{ overflowY: "auto", maxHeight: "600px" }}>
+                  <h3>{selectedDoc ? selectedDoc.title : "Document canvas"}</h3>
+                  {selectedDoc ? (
+                    <>
+                      <p style={{ fontSize: "11px", color: "var(--accent)", marginBottom: "10px", fontWeight: "bold" }}>
+                        {selectedDoc.citation || "No citation"} · {selectedDoc.court || "Unknown Court"}
+                      </p>
+                      <div style={{ fontSize: "13px", lineHeight: "1.6", color: "var(--ink)", whiteSpace: "pre-wrap" }}>
+                        {selectedDoc.content}
+                      </div>
+                    </>
+                  ) : (
+                    <p style={{ color: "var(--slate)" }}>
+                      Select a case from the Legal Library to read it here.
+                    </p>
+                  )}
                 </article>
                 <aside className="workspace-pane">
                   <h3>Intelligence assistant</h3>
@@ -666,15 +714,25 @@ export default function Home() {
                 {documents.length === 0 ? (
                   <p style={{ color: "var(--slate)" }}>No documents found in the database yet.</p>
                 ) : (
-                  documents.map((doc: any) => (
-                    <div className="case-row" key={doc.id}>
-                      <div>
-                        <strong>{doc.title}</strong>
-                        <small>{doc.court} {doc.year ? `· ${doc.year}` : ""} {doc.citation ? `· ${doc.citation}` : ""}</small>
+                  documents
+                    .filter((doc: any) => 
+                      doc.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                      (doc.citation && doc.citation.toLowerCase().includes(searchQuery.toLowerCase()))
+                    )
+                    .map((doc: any) => (
+                      <div 
+                        className="case-row" 
+                        key={doc.id} 
+                        onClick={() => openDocument(doc.id)}
+                        style={{ cursor: "pointer" }}
+                      >
+                        <div>
+                          <strong style={{ color: "var(--accent)" }}>{doc.title}</strong>
+                          <small>{doc.court} {doc.year ? `· ${doc.year}` : ""} {doc.citation ? `· ${doc.citation}` : ""}</small>
+                        </div>
+                        <span className="trust-badge verified">{doc.docType}</span>
                       </div>
-                      <span className="trust-badge verified">{doc.docType}</span>
-                    </div>
-                  ))
+                    ))
                 )}
               </div>
             </section>
