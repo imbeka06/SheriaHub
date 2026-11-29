@@ -674,10 +674,24 @@ export default function Home() {
                   <h3>{selectedDoc ? selectedDoc.title : "Document canvas"}</h3>
                   {selectedDoc ? (
                     <>
-                      <p style={{ fontSize: "11px", color: "var(--accent)", marginBottom: "10px", fontWeight: "bold" }}>
-                        {selectedDoc.citation || "No citation"} · {selectedDoc.court || "Unknown Court"}
-                      </p>
-                      <div style={{ fontSize: "13px", lineHeight: "1.6", color: "var(--ink)", whiteSpace: "pre-wrap" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "15px", paddingBottom: "10px", borderBottom: "1px solid var(--silver)" }}>
+                        <p style={{ fontSize: "11px", color: "var(--slate)", margin: 0, fontWeight: "bold", textTransform: "uppercase" }}>
+                          {selectedDoc.citation || "No citation"} · {selectedDoc.court || "Unknown Court"}
+                        </p>
+                        {/* VIEW ON KENYA LAW BUTTON */}
+                        {selectedDoc.sourceUrl && (
+                          <a 
+                            href={selectedDoc.sourceUrl} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="primary" 
+                            style={{ fontSize: "10px", padding: "5px 10px", textDecoration: "none" }}
+                          >
+                            View on Kenya Law
+                          </a>
+                        )}
+                      </div>
+                      <div style={{ fontSize: "14px", lineHeight: "1.8", color: "var(--ink)", fontFamily: "Georgia, serif", whiteSpace: "pre-wrap" }}>
                         {selectedDoc.content}
                       </div>
                     </>
