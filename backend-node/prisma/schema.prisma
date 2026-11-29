@@ -33,7 +33,7 @@ model LegalDocument {
   court       String?
   year        Int?
   docType     String   @default("CASE")
-  //  REMOVING the content String @db.Text line
+  sourceUrl   String?  // NEW: Link to the original Kenya Law page
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -43,13 +43,14 @@ model LegalDocument {
 model DocumentChunk {
   id          String   @id @default(uuid())
   documentId  String
-  r2Key       String   //  stored the Cloudflare R2 file path
+  r2Key       String   // Stored the Cloudflare R2 file path
   embedding   Unsupported("vector(384)")? 
   
   document    LegalDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
 
   @@index([documentId])
 }
+
 model ResearchProject {
   id          String   @id @default(uuid())
   userId      String
