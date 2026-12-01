@@ -9,6 +9,7 @@ import libraryRoutes from './routes/library';
 import projectRoutes from './routes/projects';
 import draftRoutes from './routes/drafts';
 import portfolioRoutes from './routes/portfolio';
+import noteRoutes from './routes/notes';
 
 dotenv.config({ path: path.resolve(process.cwd(), '../.env.local') });
 
@@ -58,6 +59,9 @@ fastify.register(projectRoutes, { prefix: '/api/v1/projects' });
 fastify.register(draftRoutes, { prefix: '/api/v1/drafts' });
 // Portfolio routes 
 fastify.register(portfolioRoutes, { prefix: '/api/v1/portfolio' });
+
+// Case Notes routes
+fastify.register(noteRoutes, { prefix: '/api/v1/notes' });
 
 // AI Proxy Route (Forwards to the Python AI Worker)
 fastify.post('/api/v1/ai/chat', { onRequest: [fastify.authenticate] }, async (request, reply) => {
