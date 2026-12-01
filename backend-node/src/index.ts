@@ -56,7 +56,7 @@ fastify.register(libraryRoutes, { prefix: '/api/v1/library' });
 fastify.register(projectRoutes, { prefix: '/api/v1/projects' });
 // Drafts routes
 fastify.register(draftRoutes, { prefix: '/api/v1/drafts' });
-// Portfolio routes
+// Portfolio routes 
 fastify.register(portfolioRoutes, { prefix: '/api/v1/portfolio' });
 
 // AI Proxy Route (Forwards to the Python AI Worker)
