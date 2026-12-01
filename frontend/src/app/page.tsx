@@ -38,6 +38,12 @@ export default function Home() {
   const [summary, setSummary] = useState("");
   const [isSummarizing, setIsSummarizing] = useState(false);
 
+  // Flashcard State
+  const [flashcards, setFlashcards] = useState<any[]>([]);
+  const [flashQuestion, setFlashQuestion] = useState("");
+  const [flashAnswer, setFlashAnswer] = useState("");
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+
   // AI Chat State
   const [chatInput, setChatInput] = useState("");
   const [chatHistory, setChatHistory] = useState<{role: string, content: string, sources?: any[]}[]>([]);
@@ -195,6 +201,19 @@ export default function Home() {
       .finally(() => setIsSummarizing(false));
   }, [selectedDoc?.id]);
 
+  // Fetch Flashcards Effect
+  useEffect(() => {
+    if (activePage === "learning-studio") {
+      const token = localStorage.getItem("sheriahub_token");
+      fetch("http://localhost:3001/api/v1/flashcards", {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(res => res.json())
+        .then(data => setFlashcards(data.flashcards || []))
+        .catch(err => console.error(err));
+    }
+  }, [activePage]);
+
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(""), 2600);
@@ -220,6 +239,30 @@ export default function Home() {
       showToast("Failed to save profile.");
     }
   };
+
+  const createFlashcard = async () => {
+    if (!flashQuestion.trim() || !flashAnswer.trim()) return;
+    try {
+      const token = localStorage.getItem("sheriahub_token");
+      const res = await fetch("http://localhost:3001/api/v1/flashcards", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ question: flashQuestion, answer: flashAnswer })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setFlashcards([data.flashcard, ...flashcards]);
+        setFlashQuestion("");
+        setFlashAnswer("");
+        showToast("Flashcard added.");
+      }
+    } catch (err) {
+      console.error(err);
+      showToast("Error adding flashcard.");
+    }
+  };
+
+  const toggleReveal = (id: string) => setRevealed(prev => ({ ...prev, [id]: !prev[id] }));
 
   const openDocument = (doc: any) => {
     setSelectedDoc(doc);
@@ -754,11 +797,28 @@ export default function Home() {
 
               <div className={`tab-panel ${activeTab === "tab-flash" ? "active" : ""}`}>
                 <div className="mock-area">
-                  <div className="eyebrow">Card 1 of 24 · Constitutional Law</div>
-                  <h3 style={{ marginTop: "12px" }}>What is the principle of constitutional supremacy?</h3>
-                  <p style={{ padding: "14px", background: "var(--accent-soft)", borderRadius: "10px", color: "#3d556b" }}>The Constitution is the supreme law of the Republic and binds all persons and all State organs at both levels of government (Article 2(1)).</p>
-                  <button className="primary" onClick={() => showToast("Marked for another review.")}>Reveal answer</button>
+                  <h3>Add a flashcard</h3>
+                  <input className="mock-input" placeholder="Question (e.g. What is constitutional supremacy?)" value={flashQuestion} onChange={(e) => setFlashQuestion(e.target.value)} />
+                  <textarea className="mock-input" rows={3} placeholder="Answer" value={flashAnswer} onChange={(e) => setFlashAnswer(e.target.value)} />
+                  <button className="primary" onClick={createFlashcard}>Add Flashcard</button>
                 </div>
+
+                {flashcards.length === 0 ? (
+                  <div className="mock-area"><p style={{ color: "var(--slate)" }}>No flashcards yet. Add your first one above.</p></div>
+                ) : (
+                  flashcards.map((card: any, idx: number) => (
+                    <div className="mock-area" key={card.id}>
+                      <div className="eyebrow">Card {idx + 1} of {flashcards.length}</div>
+                      <h3 style={{ marginTop: "12px" }}>{card.question}</h3>
+                      {revealed[card.id] ? (
+                        <p style={{ padding: "14px", background: "var(--accent-soft)", borderRadius: "10px", color: "#3d556b" }}>{card.answer}</p>
+                      ) : null}
+                      <button className="primary" onClick={() => toggleReveal(card.id)}>
+                        {revealed[card.id] ? "Hide answer" : "Reveal answer"}
+                      </button>
+                    </div>
+                  ))
+                )}
               </div>
 
               <div className={`tab-panel ${activeTab === "tab-assess" ? "active" : ""}`}>
