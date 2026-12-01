@@ -30,6 +30,10 @@ export default function Home() {
   const [selectedDoc, setSelectedDoc] = useState<any>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
+  // Case Notes State
+  const [notes, setNotes] = useState<any[]>([]);
+  const [noteInput, setNoteInput] = useState("");
+
   // AI Chat State
   const [chatInput, setChatInput] = useState("");
   const [chatHistory, setChatHistory] = useState<{role: string, content: string, sources?: any[]}[]>([]);
@@ -121,6 +125,21 @@ export default function Home() {
     }
   }, [activePage]);
 
+  // Fetch Case Notes for the selected document
+  useEffect(() => {
+    if (selectedDoc?.id) {
+      const token = localStorage.getItem("sheriahub_token");
+      fetch(`http://localhost:3001/api/v1/notes/${selectedDoc.id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(res => res.json())
+        .then(data => setNotes(data.notes || []))
+        .catch(err => console.error(err));
+    } else {
+      setNotes([]);
+    }
+  }, [selectedDoc?.id]);
+
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(""), 2600);
@@ -153,6 +172,32 @@ export default function Home() {
     } catch (err) {
       console.error(err);
       showToast("Error fetching document.");
+    }
+  };
+
+  const saveNote = async () => {
+    if (!noteInput.trim() || !selectedDoc?.id) return;
+    try {
+      const token = localStorage.getItem("sheriahub_token");
+      const res = await fetch("http://localhost:3001/api/v1/notes", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ documentId: selectedDoc.id, content: noteInput })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setNotes([data.note, ...notes]);
+        setNoteInput("");
+        showToast("Note saved.");
+      } else {
+        showToast("Failed to save note.");
+      }
+    } catch (err) {
+      console.error(err);
+      showToast("Error saving note.");
     }
   };
 
@@ -699,11 +744,41 @@ export default function Home() {
                     </p>
                   )}
                 </article>
-                <aside className="workspace-pane">
+                <aside className="workspace-pane" style={{ overflowY: "auto" }}>
                   <h3>Intelligence assistant</h3>
                   <p><span className="mode-badge">Research</span></p>
                   <p>Article 165 confers the High Court supervisory jurisdiction over subordinate courts and tribunals.</p>
                   <button className="pill-btn" onClick={() => setActivePage("assistant")}>Ask AI Companion</button>
+
+                  <div style={{ borderTop: "1px solid var(--silver)", marginTop: "16px", paddingTop: "14px" }}>
+                    <h3>Case Notes</h3>
+                    {!selectedDoc ? (
+                      <p style={{ color: "var(--slate)" }}>Select a case from the Legal Library to add notes.</p>
+                    ) : (
+                      <>
+                        <textarea
+                          className="mock-input"
+                          rows={3}
+                          placeholder="Add a note about this case…"
+                          value={noteInput}
+                          onChange={(e) => setNoteInput(e.target.value)}
+                        />
+                        <button className="primary" style={{ width: "100%", marginBottom: "12px" }} onClick={saveNote}>
+                          Save Note
+                        </button>
+                        {notes.length === 0 ? (
+                          <p style={{ color: "var(--slate)" }}>No notes yet for this case.</p>
+                        ) : (
+                          notes.map((note: any) => (
+                            <div key={note.id} style={{ background: "var(--accent-soft)", borderRadius: "8px", padding: "10px 12px", marginBottom: "8px" }}>
+                              <p style={{ margin: 0, fontSize: "12px", color: "var(--ink)", whiteSpace: "pre-wrap" }}>{note.content}</p>
+                              <span style={{ fontSize: "10px", color: "var(--slate)" }}>{new Date(note.createdAt).toLocaleString()}</span>
+                            </div>
+                          ))
+                        )}
+                      </>
+                    )}
+                  </div>
                 </aside>
               </div>
             </section>
