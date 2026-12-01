@@ -11,6 +11,7 @@ import draftRoutes from './routes/drafts';
 import portfolioRoutes from './routes/portfolio';
 import noteRoutes from './routes/notes';
 import flashcardRoutes from './routes/flashcards';
+import circleRoutes from './routes/circles';
 
 dotenv.config({ path: path.resolve(process.cwd(), '../.env.local') });
 
@@ -66,6 +67,9 @@ fastify.register(noteRoutes, { prefix: '/api/v1/notes' });
 
 // Flashcards routes
 fastify.register(flashcardRoutes, { prefix: '/api/v1/flashcards' });
+
+// Academic Circles routes
+fastify.register(circleRoutes, { prefix: '/api/v1/circles' });
 
 // AI Proxy Route (Forwards to the Python AI Worker)
 fastify.post('/api/v1/ai/chat', { onRequest: [fastify.authenticate] }, async (request, reply) => {

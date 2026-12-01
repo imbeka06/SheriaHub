@@ -101,3 +101,14 @@ model Flashcard {
 
   @@index([userId])
 }
+
+model StudyCircle {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  ownerId     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([ownerId])
+}
