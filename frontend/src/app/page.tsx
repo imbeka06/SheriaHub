@@ -47,6 +47,11 @@ export default function Home() {
   const [flashAnswer, setFlashAnswer] = useState("");
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
 
+  // Study Circle State
+  const [circles, setCircles] = useState<any[]>([]);
+  const [newCircleName, setNewCircleName] = useState("");
+  const [newCircleDesc, setNewCircleDesc] = useState("");
+
   // AI Chat State
   const [chatInput, setChatInput] = useState("");
   const [chatHistory, setChatHistory] = useState<{role: string, content: string, sources?: any[]}[]>([]);
@@ -217,6 +222,19 @@ export default function Home() {
     }
   }, [activePage]);
 
+  // Fetch Study Circles Effect
+  useEffect(() => {
+    if (activePage === "circles") {
+      const token = localStorage.getItem("sheriahub_token");
+      fetch("http://localhost:3001/api/v1/circles", {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(res => res.json())
+        .then(data => setCircles(data.circles || []))
+        .catch(err => console.error(err));
+    }
+  }, [activePage]);
+
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(""), 2600);
@@ -266,6 +284,28 @@ export default function Home() {
   };
 
   const toggleReveal = (id: string) => setRevealed(prev => ({ ...prev, [id]: !prev[id] }));
+
+  const createCircle = async () => {
+    if (!newCircleName.trim()) return;
+    try {
+      const token = localStorage.getItem("sheriahub_token");
+      const res = await fetch("http://localhost:3001/api/v1/circles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ name: newCircleName, description: newCircleDesc })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setCircles([data.circle, ...circles]);
+        setNewCircleName("");
+        setNewCircleDesc("");
+        showToast("Circle created.");
+      }
+    } catch (err) {
+      console.error(err);
+      showToast("Error creating circle.");
+    }
+  };
 
   const openDocument = (doc: any) => {
     setSelectedDoc(doc);
@@ -1155,7 +1195,28 @@ export default function Home() {
               <div className="eyebrow">Pillar 7 · Academic collaboration</div>
               <h1 className="page-title">Academic Circles</h1>
               <p className="page-desc">Study groups, reading circles, shared briefs, moot practice rooms, and lecturer-led seminars.</p>
-              <div className="mock-area"><h3>Your circles</h3><p>No study circles yet. This is where your group spaces will appear.</p></div>
+              <div className="mock-area" style={{ marginBottom: "20px" }}>
+                <h3>Create a circle</h3>
+                <input className="mock-input" placeholder="Circle name (e.g. Constitutional Law Study Group)" value={newCircleName} onChange={(e) => setNewCircleName(e.target.value)} />
+                <input className="mock-input" placeholder="Description (optional)" value={newCircleDesc} onChange={(e) => setNewCircleDesc(e.target.value)} />
+                <button className="primary" onClick={createCircle}>＋ Create Circle</button>
+              </div>
+              <h3>Your circles</h3>
+              <div className="feature-strip" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                {circles.length === 0 ? (
+                  <p style={{ color: "var(--slate)" }}>No study circles yet. Create one above to start collaborating.</p>
+                ) : (
+                  circles.map((circle: any) => (
+                    <div className="panel" key={circle.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <div>
+                        <strong style={{ font: "16px Georgia,serif", display: "block" }}>{circle.name}</strong>
+                        <span style={{ fontSize: "12px", color: "var(--slate)" }}>{circle.description || "No description"}</span>
+                      </div>
+                      <span className="tag">{new Date(circle.createdAt).toLocaleDateString()}</span>
+                    </div>
+                  ))
+                )}
+              </div>
             </section>
           )}
 
