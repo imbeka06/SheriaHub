@@ -34,6 +34,10 @@ export default function Home() {
   const [notes, setNotes] = useState<any[]>([]);
   const [noteInput, setNoteInput] = useState("");
 
+  // AI Summary State
+  const [summary, setSummary] = useState("");
+  const [isSummarizing, setIsSummarizing] = useState(false);
+
   // AI Chat State
   const [chatInput, setChatInput] = useState("");
   const [chatHistory, setChatHistory] = useState<{role: string, content: string, sources?: any[]}[]>([]);
@@ -140,6 +144,31 @@ export default function Home() {
     }
   }, [selectedDoc?.id]);
 
+  // Generate AI Summary for the selected document
+  useEffect(() => {
+    if (!selectedDoc?.id) {
+      setSummary("");
+      return;
+    }
+    const token = localStorage.getItem("sheriahub_token");
+    setIsSummarizing(true);
+    setSummary("");
+    fetch("http://localhost:3001/api/v1/ai/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        query: `Summarize the key legal principles of this case: ${selectedDoc.title}${selectedDoc.citation ? ` (${selectedDoc.citation})` : ""}`
+      })
+    })
+      .then(res => res.json())
+      .then(data => setSummary(data.answer || "No summary available."))
+      .catch(() => setSummary("Could not generate a summary. Is the AI worker running?"))
+      .finally(() => setIsSummarizing(false));
+  }, [selectedDoc?.id]);
+
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(""), 2600);
@@ -156,23 +185,9 @@ export default function Home() {
     setActivePage("overview");
   };
 
-  const openDocument = async (id: string) => {
-    try {
-      const token = localStorage.getItem("sheriahub_token");
-      const res = await fetch(`http://localhost:3001/api/v1/library/documents/${id}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setSelectedDoc(data.document);
-        setActivePage("workspace"); // Jump to Research Desk
-      } else {
-        showToast("Failed to load document from R2.");
-      }
-    } catch (err) {
-      console.error(err);
-      showToast("Error fetching document.");
-    }
+  const openDocument = (doc: any) => {
+    setSelectedDoc(doc);
+    setActivePage("workspace"); // Jump to Research Desk
   };
 
   const saveNote = async () => {
@@ -716,32 +731,37 @@ export default function Home() {
                   </div>
                 </aside>
                 <article className="workspace-pane" style={{ overflowY: "auto", maxHeight: "600px" }}>
-                  <h3>{selectedDoc ? selectedDoc.title : "Document canvas"}</h3>
                   {selectedDoc ? (
                     <>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "15px", paddingBottom: "10px", borderBottom: "1px solid var(--silver)" }}>
-                        <p style={{ fontSize: "11px", color: "var(--slate)", margin: 0, fontWeight: "bold", textTransform: "uppercase" }}>
-                          {selectedDoc.citation || "No citation"} · {selectedDoc.court || "Unknown Court"}
-                        </p>
-                        {/* READ FULL JUDGMENT BUTTON */}
-                        <a 
-                          href={selectedDoc.sourceUrl || `https://new.kenyalaw.org/search/?q=${encodeURIComponent(selectedDoc.title)}`}
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="primary" 
-                          style={{ fontSize: "10px", padding: "5px 10px", textDecoration: "none" }}
-                        >
-                          Read Full Judgment ↗
-                        </a>
-                      </div>
-                      <div style={{ fontSize: "14px", lineHeight: "1.8", color: "var(--ink)", fontFamily: "Georgia, serif", whiteSpace: "pre-wrap" }}>
-                        {selectedDoc.content}
+                      <h3>{selectedDoc.title}</h3>
+                      <p style={{ fontSize: "12px", color: "var(--slate)", margin: "0 0 16px", fontWeight: 600 }}>
+                        {selectedDoc.citation || "No citation"}{selectedDoc.court ? ` · ${selectedDoc.court}` : ""}
+                      </p>
+                      <a
+                        href={selectedDoc.sourceUrl || `https://new.kenyalaw.org/search/?q=${encodeURIComponent(selectedDoc.title)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="primary"
+                        style={{ display: "inline-block", width: "100%", textAlign: "center", padding: "14px 18px", fontSize: "14px", textDecoration: "none", marginBottom: "20px" }}
+                      >
+                        Read Full Judgment on Kenya Law ↗
+                      </a>
+                      <div style={{ borderTop: "1px solid var(--silver)", paddingTop: "16px" }}>
+                        <h3>AI Summary</h3>
+                        {isSummarizing ? (
+                          <p style={{ color: "var(--slate)", fontSize: "12.5px" }}>Generating summary…</p>
+                        ) : (
+                          <p style={{ fontSize: "13px", lineHeight: "1.7", color: "var(--ink)", whiteSpace: "pre-wrap" }}>{summary || "No summary generated yet."}</p>
+                        )}
                       </div>
                     </>
                   ) : (
-                    <p style={{ color: "var(--slate)" }}>
-                      Select a case from the Legal Library to read it here.
-                    </p>
+                    <>
+                      <h3>Document canvas</h3>
+                      <p style={{ color: "var(--slate)" }}>
+                        Select a case from the Legal Library to read it here.
+                      </p>
+                    </>
                   )}
                 </article>
                 <aside className="workspace-pane" style={{ overflowY: "auto" }}>
@@ -801,25 +821,27 @@ export default function Home() {
                 {documents.length === 0 ? (
                   <p style={{ color: "var(--slate)" }}>No documents found in the database yet.</p>
                 ) : (
-                  documents
-                    .filter((doc: any) => 
-                      doc.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                      (doc.citation && doc.citation.toLowerCase().includes(searchQuery.toLowerCase()))
-                    )
-                    .map((doc: any) => (
-                      <div 
-                        className="case-row" 
-                        key={doc.id} 
-                        onClick={() => openDocument(doc.id)}
-                        style={{ cursor: "pointer" }}
-                      >
-                        <div>
-                          <strong style={{ color: "var(--accent)" }}>{doc.title}</strong>
-                          <small>{doc.court} {doc.year ? `· ${doc.year}` : ""} {doc.citation ? `· ${doc.citation}` : ""}</small>
+                  <div style={{ maxHeight: "560px", overflowY: "auto" }}>
+                    {documents
+                      .filter((doc: any) => 
+                        doc.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                        (doc.citation && doc.citation.toLowerCase().includes(searchQuery.toLowerCase()))
+                      )
+                      .map((doc: any) => (
+                        <div 
+                          className="doc-line" 
+                          key={doc.id} 
+                          onClick={() => openDocument(doc)}
+                          style={{ cursor: "pointer" }}
+                        >
+                          <div style={{ minWidth: 0 }}>
+                            <strong style={{ color: "var(--accent)", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{doc.title}</strong>
+                            <small style={{ color: "var(--slate)", fontSize: "10px" }}>{doc.court} {doc.year ? `· ${doc.year}` : ""} {doc.citation ? `· ${doc.citation}` : ""}</small>
+                          </div>
+                          <span className="trust-badge verified">{doc.docType}</span>
                         </div>
-                        <span className="trust-badge verified">{doc.docType}</span>
-                      </div>
-                    ))
+                      ))}
+                  </div>
                 )}
               </div>
             </section>
