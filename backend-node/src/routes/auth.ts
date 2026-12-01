@@ -108,9 +108,40 @@ export default async function authRoutes(fastify: FastifyInstance) {
     
     const user = await prisma.user.findUnique({
       where: { id: userPayload.id },
-      select: { id: true, name: true, email: true, role: true, createdAt: true }
+      select: { id: true, name: true, email: true, role: true, createdAt: true, institution: true, programme: true, yearOfStudy: true, courses: true, researchInterests: true, academicGoals: true, learningPreferences: true }
     });
 
     return reply.send({ user });
+  });
+
+  // 4. UPDATE PROFILE (Protected Route)
+  fastify.put('/profile', { onRequest: [fastify.authenticate] }, async (request, reply) => {
+    const userPayload = request.user as { id: string };
+    const profileSchema = z.object({
+      institution: z.string().optional().nullable(),
+      programme: z.string().optional().nullable(),
+      yearOfStudy: z.string().optional().nullable(),
+      courses: z.string().optional().nullable(),
+      researchInterests: z.string().optional().nullable(),
+      academicGoals: z.string().optional().nullable(),
+      learningPreferences: z.string().optional().nullable(),
+    });
+
+    const parsedBody = profileSchema.safeParse(request.body);
+    if (!parsedBody.success) {
+      return reply.status(400).send({ error: parsedBody.error.issues });
+    }
+
+    try {
+      const user = await prisma.user.update({
+        where: { id: userPayload.id },
+        data: parsedBody.data,
+        select: { id: true, name: true, email: true, role: true, institution: true, programme: true, yearOfStudy: true, courses: true, researchInterests: true, academicGoals: true, learningPreferences: true }
+      });
+      return reply.send({ user });
+    } catch (error) {
+      fastify.log.error(error);
+      return reply.status(500).send({ error: 'Failed to update profile' });
+    }
   });
 }
