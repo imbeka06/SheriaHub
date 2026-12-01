@@ -1,8 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { useAuth } from "../context/AuthContext";
 import AuthScreen from "../components/AuthScreen";
+
+const CaseMapCanvas = dynamic(() => import("../components/CaseMapCanvas"), { ssr: false });
 
 // Fallback Mock Data (used if user details are missing)
 const defaultRoleData = {
@@ -980,20 +983,10 @@ export default function Home() {
             <section className="page active">
               <div className="eyebrow">Pillar 1 · Visual jurisprudence explorer</div>
               <h1 className="page-title">Visual Case Maps</h1>
-              <p className="page-desc">Map parties, facts, issues, rules, reasoning, authorities and orders. Relationship labels must always be evidence-backed.</p>
+              <p className="page-desc">Drag and edit nodes to map out the Issues → Rules → Application → Conclusion of a case. Connect nodes by dragging between their handles.</p>
               <div className="mock-area">
-                <h3>Illustrative structure</h3>
-                <div className="case-map">
-                  <svg className="map-lines" viewBox="0 0 700 300" preserveAspectRatio="none" aria-hidden="true">
-                    <line x1="110" y1="65" x2="350" y2="140"/><line x1="590" y1="65" x2="350" y2="140"/>
-                    <line x1="110" y1="245" x2="350" y2="140"/><line x1="590" y1="245" x2="350" y2="140"/>
-                  </svg>
-                  <div className="map-node n1">Parties &amp; facts<small>Who · what happened</small></div>
-                  <div className="map-node n2">Legal issues<small>Questions for determination</small></div>
-                  <div className="map-node main-node">Court's reasoning<small>Rules · application</small></div>
-                  <div className="map-node n3">Authorities<small>Statutes · precedents</small></div>
-                  <div className="map-node n4">Decision &amp; orders<small>Ratio · disposition</small></div>
-                </div>
+                <h3>Case Map Canvas</h3>
+                <CaseMapCanvas />
               </div>
             </section>
           )}
