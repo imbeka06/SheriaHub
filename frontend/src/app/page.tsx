@@ -678,18 +678,16 @@ export default function Home() {
                         <p style={{ fontSize: "11px", color: "var(--slate)", margin: 0, fontWeight: "bold", textTransform: "uppercase" }}>
                           {selectedDoc.citation || "No citation"} · {selectedDoc.court || "Unknown Court"}
                         </p>
-                        {/* VIEW ON KENYA LAW BUTTON */}
-                        {selectedDoc.sourceUrl && (
-                          <a 
-                            href={selectedDoc.sourceUrl} 
-                            target="_blank" 
-                            rel="noopener noreferrer"
-                            className="primary" 
-                            style={{ fontSize: "10px", padding: "5px 10px", textDecoration: "none" }}
-                          >
-                            View on Kenya Law
-                          </a>
-                        )}
+                        {/* ALWAYS SHOW THE BUTTON - Fallback to a Kenya Law search if no direct URL */}
+                        <a 
+                          href={selectedDoc.sourceUrl || `https://new.kenyalaw.org/search/?q=${encodeURIComponent(selectedDoc.title)}`}
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          className="primary" 
+                          style={{ fontSize: "10px", padding: "5px 10px", textDecoration: "none" }}
+                        >
+                          View on Kenya Law ↗
+                        </a>
                       </div>
                       <div style={{ fontSize: "14px", lineHeight: "1.8", color: "var(--ink)", fontFamily: "Georgia, serif", whiteSpace: "pre-wrap" }}>
                         {selectedDoc.content}
