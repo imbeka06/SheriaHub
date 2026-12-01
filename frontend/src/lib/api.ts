@@ -31,5 +31,18 @@ export const api = {
     });
     if (!res.ok) throw new Error('Failed to fetch user');
     return res.json();
+  },
+
+  async updateProfile(token: string, data: any) {
+    const res = await fetch(`${API_URL}/api/v1/auth/profile`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Failed to update profile');
+    return res.json();
   }
 };

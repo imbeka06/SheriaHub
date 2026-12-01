@@ -13,7 +13,7 @@ const defaultRoleData = {
 };
 
 export default function Home() {
-  const { user, loading, logout } = useAuth();
+  const { user, loading, logout, updateProfile } = useAuth();
   
   // 1. ALL HOOKS MUST BE AT THE VERY TOP
   const [activeRole, setActiveRole] = useState<"student" | "lecturer" | "researcher" | "admin">("student");
@@ -57,10 +57,36 @@ export default function Home() {
   // Portfolio State
   const [portfolioStats, setPortfolioStats] = useState<any>(null);
 
+  // Student Profile State
+  const [profileForm, setProfileForm] = useState<any>({
+    institution: "",
+    programme: "",
+    yearOfStudy: "",
+    courses: "",
+    researchInterests: "",
+    academicGoals: "",
+    learningPreferences: "",
+  });
+
   // Sync logged-in user's role with the dashboard view
   useEffect(() => {
     if (user) {
       setActiveRole(user.role.toLowerCase() as "student" | "lecturer" | "researcher" | "admin");
+    }
+  }, [user]);
+
+  // Populate profile form from logged-in user
+  useEffect(() => {
+    if (user) {
+      setProfileForm({
+        institution: user.institution || "",
+        programme: user.programme || "",
+        yearOfStudy: user.yearOfStudy || "",
+        courses: user.courses || "",
+        researchInterests: user.researchInterests || "",
+        academicGoals: user.academicGoals || "",
+        learningPreferences: user.learningPreferences || "",
+      });
     }
   }, [user]);
 
@@ -183,6 +209,16 @@ export default function Home() {
   const switchRole = (role: "student" | "lecturer" | "researcher" | "admin") => {
     setActiveRole(role);
     setActivePage("overview");
+  };
+
+  const saveProfile = async () => {
+    try {
+      await updateProfile(profileForm);
+      showToast("Profile saved.");
+    } catch (err) {
+      console.error(err);
+      showToast("Failed to save profile.");
+    }
   };
 
   const openDocument = (doc: any) => {
@@ -593,16 +629,49 @@ export default function Home() {
               <div className="mock-area" style={{ marginTop: "20px" }}>
                 <div style={{ display: "flex", gap: "14px", alignItems: "center", marginBottom: "14px" }}>
                   <div className="avatar lg">{currentRole.init}</div>
-                  <div><strong style={{ font: "18px Georgia,serif" }}>{currentRole.name}</strong><p style={{ margin: "2px 0", color: "var(--slate)", fontSize: "11.5px" }}>LLB · University of Nairobi · Year 3</p><span className="trust-badge verified">Verified institution</span></div>
+                  <div>
+                    <strong style={{ font: "18px Georgia,serif" }}>{currentRole.name}</strong>
+                    <p style={{ margin: "2px 0", color: "var(--slate)", fontSize: "11.5px" }}>
+                      {[profileForm.programme, profileForm.institution, profileForm.yearOfStudy].filter(Boolean).join(" · ") || "Complete your profile below."}
+                    </p>
+                    <span className="trust-badge verified">Verified institution</span>
+                  </div>
                 </div>
                 <div className="sk-grid">
-                  <div className="sk-card"><h4>Programme &amp; stage</h4><p>LLB · Year 3 · Semester 2. KSL CLE scheduled for next intake.</p></div>
-                  <div className="sk-card"><h4>Courses &amp; units</h4><p>Constitutional Law · Evidence · Civil Procedure · Contract II · Jurisprudence.</p></div>
-                  <div className="sk-card"><h4>Research interests</h4><p>Constitutional review · judicial independence · digital evidence.</p></div>
-                  <div className="sk-card"><h4>Academic goals</h4><p>Complete third-year moots · build a portfolio of two publishable case notes.</p></div>
-                  <div className="sk-card"><h4>Learning preferences</h4><p>Serif reading mode · step-by-step explanations · spaced repetition first.</p></div>
-                  <div className="sk-card"><h4>Privacy &amp; data controls</h4><p>Voice recording: explicit consent only · notes private by default · export or delete from Profile.</p></div>
+                  <div className="sk-card">
+                    <h4>Institution</h4>
+                    <input className="mock-input" value={profileForm.institution} onChange={(e) => setProfileForm({ ...profileForm, institution: e.target.value })} placeholder="University of Nairobi" />
+                  </div>
+                  <div className="sk-card">
+                    <h4>Programme</h4>
+                    <input className="mock-input" value={profileForm.programme} onChange={(e) => setProfileForm({ ...profileForm, programme: e.target.value })} placeholder="LLB" />
+                  </div>
+                  <div className="sk-card">
+                    <h4>Year of study</h4>
+                    <input className="mock-input" value={profileForm.yearOfStudy} onChange={(e) => setProfileForm({ ...profileForm, yearOfStudy: e.target.value })} placeholder="Year 3" />
+                  </div>
+                  <div className="sk-card">
+                    <h4>Courses &amp; units</h4>
+                    <textarea className="mock-input" rows={2} value={profileForm.courses} onChange={(e) => setProfileForm({ ...profileForm, courses: e.target.value })} placeholder="Constitutional Law · Evidence · Civil Procedure" />
+                  </div>
+                  <div className="sk-card">
+                    <h4>Research interests</h4>
+                    <textarea className="mock-input" rows={2} value={profileForm.researchInterests} onChange={(e) => setProfileForm({ ...profileForm, researchInterests: e.target.value })} placeholder="Constitutional review · judicial independence" />
+                  </div>
+                  <div className="sk-card">
+                    <h4>Academic goals</h4>
+                    <textarea className="mock-input" rows={2} value={profileForm.academicGoals} onChange={(e) => setProfileForm({ ...profileForm, academicGoals: e.target.value })} placeholder="Complete third-year moots" />
+                  </div>
+                  <div className="sk-card">
+                    <h4>Learning preferences</h4>
+                    <textarea className="mock-input" rows={2} value={profileForm.learningPreferences} onChange={(e) => setProfileForm({ ...profileForm, learningPreferences: e.target.value })} placeholder="Serif reading mode · spaced repetition" />
+                  </div>
+                  <div className="sk-card">
+                    <h4>Privacy &amp; data controls</h4>
+                    <p>Voice recording: explicit consent only · notes private by default.</p>
+                  </div>
                 </div>
+                <button className="primary" style={{ marginTop: "16px" }} onClick={saveProfile}>Save changes</button>
               </div>
             </section>
           )}

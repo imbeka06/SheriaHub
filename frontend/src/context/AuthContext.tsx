@@ -8,6 +8,13 @@ type User = {
   name: string;
   email: string;
   role: "STUDENT" | "LECTURER" | "RESEARCHER" | "ADMIN";
+  institution?: string | null;
+  programme?: string | null;
+  yearOfStudy?: string | null;
+  courses?: string | null;
+  researchInterests?: string | null;
+  academicGoals?: string | null;
+  learningPreferences?: string | null;
 };
 
 type AuthContextType = {
@@ -16,6 +23,7 @@ type AuthContextType = {
   login: (data: any) => Promise<void>;
   register: (data: any) => Promise<void>;
   logout: () => void;
+  updateProfile: (data: any) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -54,8 +62,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   };
 
+  const updateProfile = async (data: any) => {
+    const token = localStorage.getItem("sheriahub_token");
+    if (!token) return;
+    const res = await api.updateProfile(token, data);
+    setUser(res.user);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfile }}>
       {children}
     </AuthContext.Provider>
   );
