@@ -52,6 +52,13 @@ export default function Home() {
   const [newCircleName, setNewCircleName] = useState("");
   const [newCircleDesc, setNewCircleDesc] = useState("");
 
+  // Advocacy Lab State
+  const [advocacyChat, setAdvocacyChat] = useState<{role: string, content: string}[]>([
+    { role: "assistant", content: "The High Court is now in session. Counsel, present your oral submission — I will put to you a question of procedure." }
+  ]);
+  const [advocacyInput, setAdvocacyInput] = useState("");
+  const [advocacyTyping, setAdvocacyTyping] = useState(false);
+
   // AI Chat State
   const [chatInput, setChatInput] = useState("");
   const [chatHistory, setChatHistory] = useState<{role: string, content: string, sources?: any[]}[]>([]);
@@ -423,6 +430,40 @@ export default function Home() {
       setChatHistory(prev => [...prev, { role: "assistant", content: "Network error. Is the backend running?" }]);
     } finally {
       setIsTyping(false);
+    }
+  };
+
+  const sendAdvocacy = async () => {
+    if (!advocacyInput.trim()) return;
+    const userMsg = { role: "user", content: advocacyInput };
+    setAdvocacyChat(prev => [...prev, userMsg]);
+    setAdvocacyInput("");
+    setAdvocacyTyping(true);
+
+    try {
+      const token = localStorage.getItem("sheriahub_token");
+      const res = await fetch("http://localhost:3001/api/v1/ai/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          query: `Act as a Kenyan High Court Judge. The user is a student presenting an oral submission. Ask them a tough procedural question. The student's submission: ${userMsg.content}`
+        })
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setAdvocacyChat(prev => [...prev, { role: "assistant", content: data.answer }]);
+      } else {
+        setAdvocacyChat(prev => [...prev, { role: "assistant", content: "Sorry, I encountered an error." }]);
+      }
+    } catch (err) {
+      console.error(err);
+      setAdvocacyChat(prev => [...prev, { role: "assistant", content: "Network error. Is the backend running?" }]);
+    } finally {
+      setAdvocacyTyping(false);
     }
   };
 
@@ -1178,14 +1219,49 @@ export default function Home() {
             <section className="page active">
               <div className="eyebrow">Pillar 4 · Advocacy simulation lab</div>
               <h1 className="page-title">Advocacy Lab</h1>
-              <p className="page-desc">Virtual Kenyan courtroom practice. Feedback scores are learning indicators, not predictions of real courtroom performance.</p>
-              <div className="mock-area">
-                <h3>Choose your practice setting</h3>
-                <div className="tier-grid">
-                  <button className="tier-card">Supreme Court<small>Appeals · constitutional</small></button>
-                  <button className="tier-card active">High Court<small>Judicial review · divisions</small></button>
+              <p className="page-desc">Virtual Kenyan courtroom practice. Present your oral submission and face the judge's procedural questions.</p>
+              <div className="workspace-grid">
+                <aside className="workspace-pane">
+                  <h3>Choose a bench</h3>
+                  <div className="doc-line">Supreme Court</div>
+                  <div className="doc-line active">High Court</div>
+                </aside>
+
+                <div className="workspace-pane" style={{ display: "flex", flexDirection: "column" }}>
+                  <div style={{ flex: 1, overflowY: "auto", marginBottom: "15px", display: "flex", flexDirection: "column", gap: "10px", minHeight: "300px" }}>
+                    {advocacyChat.map((msg, i) => (
+                      <div key={i} style={{
+                        alignSelf: msg.role === "user" ? "flex-end" : "flex-start",
+                        background: msg.role === "user" ? "var(--accent)" : "var(--accent-soft)",
+                        color: msg.role === "user" ? "#fff" : "var(--ink)",
+                        padding: "10px 14px", borderRadius: "10px", maxWidth: "85%", fontSize: "13px", lineHeight: "1.5"
+                      }}>
+                        <div style={{ whiteSpace: "pre-wrap" }}>{msg.content}</div>
+                      </div>
+                    ))}
+                    {advocacyTyping && <div style={{ color: "var(--slate)", fontSize: "12px" }}>The judge is considering…</div>}
+                  </div>
+
+                  <div style={{ display: "flex", gap: "8px" }}>
+                    <input
+                      className="mock-input"
+                      style={{ margin: 0, flex: 1 }}
+                      placeholder="Present your oral submission…"
+                      value={advocacyInput}
+                      onChange={(e) => setAdvocacyInput(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && sendAdvocacy()}
+                    />
+                    <button className="primary" onClick={sendAdvocacy} disabled={advocacyTyping}>
+                      Submit →
+                    </button>
+                  </div>
                 </div>
-                <button className="primary" onClick={() => showToast("Simulation requires backend AI.")}>Begin practice session →</button>
+
+                <aside className="workspace-pane">
+                  <h3>Session context</h3>
+                  <p><b>Bench</b><br />High Court · Judicial review</p>
+                  <p><b>Role</b><br />You are counsel presenting an oral submission.</p>
+                </aside>
               </div>
             </section>
           )}
