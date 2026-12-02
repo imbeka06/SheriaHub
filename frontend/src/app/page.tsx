@@ -260,7 +260,19 @@ export default function Home() {
 
   const saveProfile = async () => {
     try {
-      await updateProfile(profileForm);
+      const token = localStorage.getItem("sheriahub_token");
+      const res = await fetch("http://localhost:3001/api/v1/auth/profile", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(profileForm)
+      });
+      if (!res.ok) {
+        showToast("Failed to save profile.");
+        return;
+      }
       showToast("Profile saved.");
     } catch (err) {
       console.error(err);
