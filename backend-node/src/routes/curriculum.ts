@@ -48,6 +48,25 @@ export default async function curriculumRoutes(fastify: FastifyInstance) {
     }
   });
 
+  // GET all notes (for sharing dropdowns and search)
+  fastify.get('/notes', { onRequest: [fastify.authenticate] }, async (request, reply) => {
+    try {
+      const notes = await prisma.studyNote.findMany({
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          title: true,
+          unitId: true,
+          unit: { select: { name: true, year: { select: { name: true } } } },
+        },
+      });
+      return reply.send({ notes });
+    } catch (error) {
+      fastify.log.error(error);
+      return reply.status(500).send({ error: 'Failed to fetch notes' });
+    }
+  });
+
   // GET a single note (full content)
   fastify.get('/notes/:noteId', { onRequest: [fastify.authenticate] }, async (request, reply) => {
     const { noteId } = request.params as { noteId: string };
