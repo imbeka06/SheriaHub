@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { useAuth } from "../context/AuthContext";
 import AuthScreen from "../components/AuthScreen";
@@ -78,6 +78,8 @@ export default function StudentWorkspace() {
   ]);
   const [advocacyInput, setAdvocacyInput] = useState("");
   const [advocacyTyping, setAdvocacyTyping] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef<any>(null);
 
   // AI Chat State
   const [chatInput, setChatInput] = useState("");
@@ -749,6 +751,38 @@ export default function StudentWorkspace() {
     } finally {
       setAdvocacyTyping(false);
     }
+  };
+
+  const toggleListening = () => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      showToast("Voice input is not supported in this browser. Use Chrome or Edge.");
+      return;
+    }
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.lang = "en-KE";
+    recognition.interimResults = true;
+    recognition.continuous = true;
+    recognition.onresult = (event: any) => {
+      let transcript = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
+      }
+      setAdvocacyInput(transcript);
+    };
+    recognition.onerror = (event: any) => {
+      console.error("Speech recognition error", event.error);
+      setIsListening(false);
+    };
+    recognition.onend = () => setIsListening(false);
+    recognitionRef.current = recognition;
+    recognition.start();
+    setIsListening(true);
   };
 
   // 2. EARLY RETURNS (MUST BE BELOW ALL HOOKS)
@@ -1471,10 +1505,18 @@ export default function StudentWorkspace() {
                   </div>
 
                   <div style={{ display: "flex", gap: "8px" }}>
+                    <button
+                      className={isListening ? "primary" : "pill-btn"}
+                      style={isListening ? { background: "var(--accent)", color: "#fff" } : {}}
+                      onClick={toggleListening}
+                      title="Speak your submission"
+                    >
+                      {isListening ? "● Listening…" : "🎤 Speak"}
+                    </button>
                     <input
                       className="mock-input"
                       style={{ margin: 0, flex: 1 }}
-                      placeholder="Present your oral submission…"
+                      placeholder={isListening ? "Listening — speak your submission…" : "Present your oral submission…"}
                       value={advocacyInput}
                       onChange={(e) => setAdvocacyInput(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && sendAdvocacy()}
