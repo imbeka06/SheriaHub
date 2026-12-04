@@ -64,6 +64,9 @@ export default function StudentWorkspace() {
   const [shareNoteId, setShareNoteId] = useState<string>("");
   const [shareNoteOptions, setShareNoteOptions] = useState<any[]>([]);
 
+  // Legal Updates State
+  const [legalUpdates, setLegalUpdates] = useState<any[]>([]);
+
   // Study Notes State
   const [years, setYears] = useState<any[]>([]);
   const [selectedYearId, setSelectedYearId] = useState<string | null>(null);
@@ -425,6 +428,19 @@ export default function StudentWorkspace() {
       setNoteDetail(null);
     }
   }, [selectedNoteId]);
+
+  // Fetch Legal Updates Effect
+  useEffect(() => {
+    if (activePage === "updates") {
+      const token = localStorage.getItem("sheriahub_token");
+      fetch("http://localhost:3001/api/v1/library/documents/recent", {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(res => res.json())
+        .then(data => setLegalUpdates(data.documents || []))
+        .catch(err => console.error(err));
+    }
+  }, [activePage]);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -1672,10 +1688,30 @@ export default function StudentWorkspace() {
             <section className="page active">
               <div className="eyebrow">Pillar 6 · Kenyan legal intelligence monitor</div>
               <h1 className="page-title">Legal Updates</h1>
-              <p className="page-desc">Follow new decisions, legislative changes and court practice directions.</p>
-              <div className="mock-area"><h3>Your legal watchlist</h3>
-                <div className="task"><span>Constitutional &amp; human rights decisions</span><span className="tag">Following</span></div>
-                <div className="task"><span>Civil Procedure amendments</span><span className="tag">Following</span></div>
+              <p className="page-desc">Recent judgments indexed from Kenya Law. Click a case to open it in the Research Desk.</p>
+
+              <div className="panel">
+                <div className="panel-head"><h2>Recent Judgments</h2><span className="tag">{legalUpdates.length} recent</span></div>
+                <div style={{ maxHeight: "560px", overflowY: "auto" }}>
+                  {legalUpdates.length === 0 ? (
+                    <p style={{ color: "var(--slate)" }}>Loading recent judgments…</p>
+                  ) : (
+                    legalUpdates.map((doc: any) => (
+                      <button
+                        key={doc.id}
+                        className="task"
+                        style={{ width: "100%", textAlign: "left", border: "none", cursor: "pointer", background: "transparent" }}
+                        onClick={() => openDocument(doc)}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <strong style={{ display: "block" }}>{doc.title}</strong>
+                          <span style={{ fontSize: "11px", color: "var(--slate)" }}>{doc.court}{doc.year ? ` · ${doc.year}` : ""}{doc.citation ? ` · ${doc.citation}` : ""}</span>
+                        </div>
+                        <span className="tag">{doc.year}</span>
+                      </button>
+                    ))
+                  )}
+                </div>
               </div>
             </section>
           )}
