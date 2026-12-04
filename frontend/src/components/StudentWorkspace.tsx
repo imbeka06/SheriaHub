@@ -51,6 +51,19 @@ export default function StudentWorkspace() {
   const [newCircleName, setNewCircleName] = useState("");
   const [newCircleDesc, setNewCircleDesc] = useState("");
 
+  // Friendship State
+  const [friends, setFriends] = useState<any[]>([]);
+  const [incoming, setIncoming] = useState<any[]>([]);
+  const [outgoing, setOutgoing] = useState<any[]>([]);
+  const [friendEmail, setFriendEmail] = useState("");
+
+  // Circle detail state
+  const [selectedCircle, setSelectedCircle] = useState<any>(null);
+  const [circleMembers, setCircleMembers] = useState<any[]>([]);
+  const [sharedNotes, setSharedNotes] = useState<any[]>([]);
+  const [shareNoteId, setShareNoteId] = useState<string>("");
+  const [shareNoteOptions, setShareNoteOptions] = useState<any[]>([]);
+
   // Study Notes State
   const [years, setYears] = useState<any[]>([]);
   const [selectedYearId, setSelectedYearId] = useState<string | null>(null);
@@ -229,7 +242,7 @@ export default function StudentWorkspace() {
     }
   }, [activePage]);
 
-  // Fetch Study Circles Effect
+  // Fetch Study Circles, Friends + shareable notes Effect
   useEffect(() => {
     if (activePage === "circles") {
       const token = localStorage.getItem("sheriahub_token");
@@ -239,8 +252,112 @@ export default function StudentWorkspace() {
         .then(res => res.json())
         .then(data => setCircles(data.circles || []))
         .catch(err => console.error(err));
+      fetch("http://localhost:3001/api/v1/friends", {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(res => res.json())
+        .then(data => { setFriends(data.friends || []); setIncoming(data.incoming || []); setOutgoing(data.outgoing || []); })
+        .catch(err => console.error(err));
+      fetch("http://localhost:3001/api/v1/curriculum/notes", {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(res => res.json())
+        .then(data => setShareNoteOptions(data.notes || []))
+        .catch(err => console.error(err));
     }
   }, [activePage]);
+
+  const refreshFriends = async () => {
+    const token = localStorage.getItem("sheriahub_token");
+    const res = await fetch("http://localhost:3001/api/v1/friends", {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const data = await res.json();
+    setFriends(data.friends || []);
+    setIncoming(data.incoming || []);
+    setOutgoing(data.outgoing || []);
+  };
+
+  const refreshCircleDetail = async (circleId: string) => {
+    const token = localStorage.getItem("sheriahub_token");
+    const [m, n] = await Promise.all([
+      fetch(`http://localhost:3001/api/v1/circles/${circleId}/members`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json()),
+      fetch(`http://localhost:3001/api/v1/circles/${circleId}/notes`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json()),
+    ]);
+    setCircleMembers(m.members || []);
+    setSharedNotes(n.sharedNotes || []);
+  };
+
+  const openCircle = (circle: any) => {
+    setSelectedCircle(circle);
+    setShareNoteId("");
+    refreshCircleDetail(circle.id);
+  };
+
+  const sendFriendRequest = async () => {
+    if (!friendEmail.trim()) return;
+    try {
+      const token = localStorage.getItem("sheriahub_token");
+      const res = await fetch("http://localhost:3001/api/v1/friends/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ email: friendEmail.trim() })
+      });
+      const data = await res.json();
+      if (res.ok) { setFriendEmail(""); showToast("Friend request sent."); refreshFriends(); }
+      else showToast(data.error || "Could not send request.");
+    } catch (err) { console.error(err); showToast("Error sending request."); }
+  };
+
+  const acceptFriend = async (id: string) => {
+    try {
+      const token = localStorage.getItem("sheriahub_token");
+      await fetch(`http://localhost:3001/api/v1/friends/${id}/accept`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      showToast("Friend request accepted.");
+      refreshFriends();
+    } catch (err) { console.error(err); }
+  };
+
+  const rejectFriend = async (id: string) => {
+    try {
+      const token = localStorage.getItem("sheriahub_token");
+      await fetch(`http://localhost:3001/api/v1/friends/${id}/reject`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      showToast("Removed.");
+      refreshFriends();
+    } catch (err) { console.error(err); }
+  };
+
+  const addMemberToCircle = async (userId: string) => {
+    if (!selectedCircle) return;
+    try {
+      const token = localStorage.getItem("sheriahub_token");
+      const res = await fetch(`http://localhost:3001/api/v1/circles/${selectedCircle.id}/members`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ userId })
+      });
+      if (res.ok) { showToast("Member added."); refreshCircleDetail(selectedCircle.id); }
+    } catch (err) { console.error(err); }
+  };
+
+  const shareNoteToCircle = async () => {
+    if (!selectedCircle || !shareNoteId) return;
+    try {
+      const token = localStorage.getItem("sheriahub_token");
+      const res = await fetch(`http://localhost:3001/api/v1/circles/${selectedCircle.id}/notes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ noteId: shareNoteId })
+      });
+      if (res.ok) { setShareNoteId(""); showToast("Note shared to circle."); refreshCircleDetail(selectedCircle.id); }
+    } catch (err) { console.error(err); showToast("Error sharing note."); }
+  };
 
   // Fetch Curriculum Years Effect
   useEffect(() => {
@@ -1255,28 +1372,130 @@ export default function StudentWorkspace() {
             <section className="page active">
               <div className="eyebrow">Pillar 7 · Academic collaboration</div>
               <h1 className="page-title">Academic Circles</h1>
-              <p className="page-desc">Study groups, reading circles, shared briefs, moot practice rooms, and lecturer-led seminars.</p>
-              <div className="mock-area" style={{ marginBottom: "20px" }}>
-                <h3>Create a circle</h3>
-                <input className="mock-input" placeholder="Circle name (e.g. Constitutional Law Study Group)" value={newCircleName} onChange={(e) => setNewCircleName(e.target.value)} />
-                <input className="mock-input" placeholder="Description (optional)" value={newCircleDesc} onChange={(e) => setNewCircleDesc(e.target.value)} />
-                <button className="primary" onClick={createCircle}>＋ Create Circle</button>
-              </div>
-              <h3>Your circles</h3>
-              <div className="feature-strip" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                {circles.length === 0 ? (
-                  <p style={{ color: "var(--slate)" }}>No study circles yet. Create one above to start collaborating.</p>
-                ) : (
-                  circles.map((circle: any) => (
-                    <div className="panel" key={circle.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <div>
-                        <strong style={{ font: "16px Georgia,serif", display: "block" }}>{circle.name}</strong>
-                        <span style={{ fontSize: "12px", color: "var(--slate)" }}>{circle.description || "No description"}</span>
-                      </div>
-                      <span className="tag">{new Date(circle.createdAt).toLocaleDateString()}</span>
+              <p className="page-desc">Add friends, form study circles, and share notes with your study group.</p>
+
+              <div className="grid-main" style={{ gridTemplateColumns: "340px 1fr", marginTop: "20px", alignItems: "start" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                  <div className="panel">
+                    <div className="panel-head"><h2>Friends</h2></div>
+                    <div style={{ display: "flex", gap: "8px", marginBottom: "10px" }}>
+                      <input className="mock-input" style={{ flex: 1 }} placeholder="Friend's email" value={friendEmail} onChange={(e) => setFriendEmail(e.target.value)} />
+                      <button className="primary" onClick={sendFriendRequest}>Add</button>
                     </div>
-                  ))
-                )}
+
+                    {incoming.length > 0 && (
+                      <>
+                        <p className="nav-label" style={{ margin: "8px 0 4px" }}>Incoming requests</p>
+                        {incoming.map((r: any) => (
+                          <div key={r.id} className="task">
+                            <span>{r.friend?.name || "Unknown"}</span>
+                            <div style={{ display: "flex", gap: "6px" }}>
+                              <button className="primary" onClick={() => acceptFriend(r.id)}>Accept</button>
+                              <button className="pill-btn" onClick={() => rejectFriend(r.id)}>Reject</button>
+                            </div>
+                          </div>
+                        ))}
+                      </>
+                    )}
+
+                    {outgoing.length > 0 && (
+                      <>
+                        <p className="nav-label" style={{ margin: "8px 0 4px" }}>Pending (sent)</p>
+                        {outgoing.map((r: any) => (
+                          <div key={r.id} className="task"><span>{r.friend?.name || "Unknown"}</span><span className="tag">Pending</span></div>
+                        ))}
+                      </>
+                    )}
+
+                    <p className="nav-label" style={{ margin: "8px 0 4px" }}>Your friends</p>
+                    {friends.length === 0 ? (
+                      <p style={{ color: "var(--slate)" }}>No friends yet. Add a friend by email to start collaborating.</p>
+                    ) : (
+                      friends.map((f: any) => (
+                        <div key={f.id} className="task">
+                          <span>{f.friend?.name || "Unknown"}</span>
+                          <span style={{ fontSize: "10px", color: "var(--slate)" }}>{f.friend?.email}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="panel">
+                    <div className="panel-head"><h2>Create a circle</h2></div>
+                    <input className="mock-input" placeholder="Circle name" value={newCircleName} onChange={(e) => setNewCircleName(e.target.value)} />
+                    <input className="mock-input" placeholder="Description (optional)" value={newCircleDesc} onChange={(e) => setNewCircleDesc(e.target.value)} />
+                    <button className="primary" style={{ width: "100%" }} onClick={createCircle}>＋ Create Circle</button>
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                  <div className="panel">
+                    <div className="panel-head"><h2>Your circles</h2></div>
+                    {circles.length === 0 ? (
+                      <p style={{ color: "var(--slate)" }}>No study circles yet. Create one to start collaborating.</p>
+                    ) : (
+                      circles.map((circle: any) => (
+                        <button
+                          key={circle.id}
+                          className="task"
+                          style={{ width: "100%", textAlign: "left", border: "none", cursor: "pointer", background: selectedCircle?.id === circle.id ? "var(--ink)" : "transparent", color: selectedCircle?.id === circle.id ? "#fff" : "inherit" }}
+                          onClick={() => openCircle(circle)}
+                        >
+                          <span>{circle.name}</span>
+                          <span className="tag">{circle._count?.sharedNotes ?? 0} notes · {circle.members?.length ?? 0} members</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+
+                  {selectedCircle && (
+                    <div className="panel">
+                      <div className="panel-head"><h2>{selectedCircle.name}</h2></div>
+                      <p style={{ fontSize: "12px", color: "var(--slate)" }}>{selectedCircle.description || "No description"}</p>
+
+                      <p className="nav-label" style={{ margin: "12px 0 6px" }}>Members ({circleMembers.length})</p>
+                      {circleMembers.length === 0 ? (
+                        <p style={{ color: "var(--slate)" }}>No members yet.</p>
+                      ) : (
+                        circleMembers.map((m: any) => (
+                          <div key={m.id} className="task"><span>{m.user?.name || "Unknown"}</span><span className="tag">{m.role}</span></div>
+                        ))
+                      )}
+
+                      <p className="nav-label" style={{ margin: "12px 0 6px" }}>Invite a friend</p>
+                      {friends.length === 0 ? (
+                        <p style={{ color: "var(--slate)" }}>Add friends first, then invite them here.</p>
+                      ) : (
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                          {friends.map((f: any) => (
+                            <button key={f.id} className="pill-btn" onClick={() => addMemberToCircle(f.friend?.id)}>＋ {f.friend?.name || "Friend"}</button>
+                          ))}
+                        </div>
+                      )}
+
+                      <p className="nav-label" style={{ margin: "12px 0 6px" }}>Shared notes ({sharedNotes.length})</p>
+                      <div style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
+                        <select className="mock-input" style={{ flex: 1 }} value={shareNoteId} onChange={(e) => setShareNoteId(e.target.value)}>
+                          <option value="">Select a note to share…</option>
+                          {shareNoteOptions.map((n: any) => (
+                            <option key={n.id} value={n.id}>{n.title} ({n.unit?.name})</option>
+                          ))}
+                        </select>
+                        <button className="primary" onClick={shareNoteToCircle} disabled={!shareNoteId}>Share</button>
+                      </div>
+                      {sharedNotes.length === 0 ? (
+                        <p style={{ color: "var(--slate)" }}>No notes shared yet.</p>
+                      ) : (
+                        sharedNotes.map((s: any) => (
+                          <div key={s.id} className="task">
+                            <span>{s.note?.title || "Untitled note"}</span>
+                            <span style={{ fontSize: "10px", color: "var(--slate)" }}>shared by {s.author?.name || "a member"} · {new Date(s.createdAt).toLocaleDateString()}</span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </section>
           )}
