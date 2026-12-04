@@ -45,4 +45,41 @@ export default async function draftRoutes(fastify: FastifyInstance) {
       return reply.status(500).send({ error: 'Failed to save draft' });
     }
   });
+
+  // UPDATE a draft
+  fastify.put('/:id', { onRequest: [fastify.authenticate] }, async (request, reply) => {
+    const userId = (request.user as { id: string }).id;
+    const { id } = request.params as { id: string };
+    const schema = z.object({
+      title: z.string().min(1).optional(),
+      draftType: z.string().optional(),
+      content: z.string().optional(),
+    });
+    const parsed = schema.safeParse(request.body);
+    if (!parsed.success) return reply.status(400).send({ error: parsed.error.issues });
+    try {
+      const existing = await prisma.draft.findUnique({ where: { id } });
+      if (!existing || existing.userId !== userId) return reply.status(404).send({ error: 'Draft not found' });
+      const draft = await prisma.draft.update({ where: { id }, data: parsed.data });
+      return reply.send({ draft });
+    } catch (error) {
+      fastify.log.error(error);
+      return reply.status(500).send({ error: 'Failed to update draft' });
+    }
+  });
+
+  // DELETE a draft
+  fastify.delete('/:id', { onRequest: [fastify.authenticate] }, async (request, reply) => {
+    const userId = (request.user as { id: string }).id;
+    const { id } = request.params as { id: string };
+    try {
+      const existing = await prisma.draft.findUnique({ where: { id } });
+      if (!existing || existing.userId !== userId) return reply.status(404).send({ error: 'Draft not found' });
+      await prisma.draft.delete({ where: { id } });
+      return reply.send({ ok: true });
+    } catch (error) {
+      fastify.log.error(error);
+      return reply.status(500).send({ error: 'Failed to delete draft' });
+    }
+  });
 }
