@@ -51,6 +51,14 @@ export default function StudentWorkspace() {
   const [newCircleName, setNewCircleName] = useState("");
   const [newCircleDesc, setNewCircleDesc] = useState("");
 
+  // Study Notes State
+  const [years, setYears] = useState<any[]>([]);
+  const [selectedYearId, setSelectedYearId] = useState<string | null>(null);
+  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
+  const [unitNotes, setUnitNotes] = useState<any[]>([]);
+  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
+  const [noteDetail, setNoteDetail] = useState<any>(null);
+
   // Advocacy Lab State
   const [advocacyChat, setAdvocacyChat] = useState<{role: string, content: string}[]>([
     { role: "assistant", content: "The High Court is now in session. Counsel, present your oral submission — I will put to you a question of procedure." }
@@ -234,6 +242,49 @@ export default function StudentWorkspace() {
     }
   }, [activePage]);
 
+  // Fetch Curriculum Years Effect
+  useEffect(() => {
+    if (activePage === "notes") {
+      const token = localStorage.getItem("sheriahub_token");
+      fetch("http://localhost:3001/api/v1/curriculum/years", {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(res => res.json())
+        .then(data => setYears(data.years || []))
+        .catch(err => console.error(err));
+    }
+  }, [activePage]);
+
+  // Fetch Notes for selected unit
+  useEffect(() => {
+    if (selectedUnitId) {
+      const token = localStorage.getItem("sheriahub_token");
+      fetch(`http://localhost:3001/api/v1/curriculum/units/${selectedUnitId}/notes`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(res => res.json())
+        .then(data => setUnitNotes(data.notes || []))
+        .catch(err => console.error(err));
+    } else {
+      setUnitNotes([]);
+    }
+  }, [selectedUnitId]);
+
+  // Fetch full note content
+  useEffect(() => {
+    if (selectedNoteId) {
+      const token = localStorage.getItem("sheriahub_token");
+      fetch(`http://localhost:3001/api/v1/curriculum/notes/${selectedNoteId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(res => res.json())
+        .then(data => setNoteDetail(data.note))
+        .catch(err => console.error(err));
+    } else {
+      setNoteDetail(null);
+    }
+  }, [selectedNoteId]);
+
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(""), 2600);
@@ -316,6 +367,27 @@ export default function StudentWorkspace() {
   const openDocument = (doc: any) => {
     setSelectedDoc(doc);
     setActivePage("workspace"); // Jump to Research Desk
+  };
+
+  const downloadNotePdf = async (noteId: string, title: string) => {
+    try {
+      const token = localStorage.getItem("sheriahub_token");
+      const res = await fetch(`http://localhost:3001/api/v1/curriculum/notes/${noteId}/pdf`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${title}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error(err);
+      showToast("Error downloading PDF.");
+    }
   };
 
   const saveNote = async () => {
@@ -509,6 +581,7 @@ export default function StudentWorkspace() {
               <button className={activePage === "learning-studio" ? "active" : ""} onClick={() => setActivePage("learning-studio")}><span className="ico">▦</span>Learning Studio</button>
               <button className={activePage === "workspace" ? "active" : ""} onClick={() => setActivePage("workspace")}><span className="ico">▣</span>Research Desk</button>
               <button className={activePage === "library" ? "active" : ""} onClick={() => setActivePage("library")}><span className="ico">▤</span>Legal Library</button>
+              <button className={activePage === "notes" ? "active" : ""} onClick={() => setActivePage("notes")}><span className="ico">📚</span>Study Notes</button>
               <button className={activePage === "visual-cases" ? "active" : ""} onClick={() => setActivePage("visual-cases")}><span className="ico">⌘</span>Visual Case Maps</button>
               <button className={activePage === "assistant" ? "active" : ""} onClick={() => setActivePage("assistant")}><span className="ico">◉</span>AI Companion</button>
             </nav>
@@ -891,6 +964,83 @@ export default function StudentWorkspace() {
                       ))}
                   </div>
                 )}
+              </div>
+            </section>
+          )}
+
+          {/* ================= STUDY NOTES ================= */}
+          {activePage === "notes" && (
+            <section className="page active">
+              <div className="eyebrow">Curriculum · Study Notes</div>
+              <h1 className="page-title">Study Notes</h1>
+              <p className="page-desc">Browse notes organised by academic year and unit. Study inline or download as PDF.</p>
+
+              <div className="tab-row" style={{ marginTop: "18px" }}>
+                {years.map((y: any) => (
+                  <button
+                    key={y.id}
+                    className={selectedYearId === y.id ? "active" : ""}
+                    onClick={() => { setSelectedYearId(y.id); setSelectedUnitId(null); setSelectedNoteId(null); }}
+                  >
+                    {y.name}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid-main" style={{ gridTemplateColumns: "300px 1fr", marginTop: "18px", alignItems: "start" }}>
+                <div className="panel">
+                  <div className="panel-head"><h2>Units</h2></div>
+                  {selectedYearId ? (
+                    (years.find((y: any) => y.id === selectedYearId)?.units || []).map((u: any) => (
+                      <button
+                        key={u.id}
+                        className="task"
+                        style={{ width: "100%", textAlign: "left", border: "none", cursor: "pointer", background: selectedUnitId === u.id ? "var(--ink)" : "transparent", color: selectedUnitId === u.id ? "#fff" : "inherit" }}
+                        onClick={() => { setSelectedUnitId(u.id); setSelectedNoteId(null); }}
+                      >
+                        <span>{u.name}</span>
+                        <span className="tag">{u._count?.notes ?? 0}</span>
+                      </button>
+                    ))
+                  ) : (
+                    <p style={{ color: "var(--slate)" }}>Select a year to view its units.</p>
+                  )}
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                  {selectedUnitId && (
+                    <div className="panel">
+                      <div className="panel-head"><h2>Notes</h2></div>
+                      {unitNotes.length === 0 ? (
+                        <p style={{ color: "var(--slate)" }}>No notes yet for this unit.</p>
+                      ) : (
+                        unitNotes.map((n: any) => (
+                          <button
+                            key={n.id}
+                            className="task"
+                            style={{ width: "100%", textAlign: "left", border: "none", cursor: "pointer", background: selectedNoteId === n.id ? "var(--ink)" : "transparent", color: selectedNoteId === n.id ? "#fff" : "inherit" }}
+                            onClick={() => setSelectedNoteId(n.id)}
+                          >
+                            <span>{n.title}</span>
+                            <span className="tag">{new Date(n.createdAt).toLocaleDateString()}</span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {noteDetail && (
+                    <div className="panel">
+                      <div className="panel-head" style={{ justifyContent: "space-between" }}>
+                        <h2>{noteDetail.title}</h2>
+                        <button className="primary" onClick={() => downloadNotePdf(noteDetail.id, noteDetail.title)}>Download PDF</button>
+                      </div>
+                      <div style={{ whiteSpace: "pre-wrap", lineHeight: "1.7", maxHeight: "480px", overflowY: "auto", padding: "4px 2px" }}>
+                        {noteDetail.content}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             </section>
           )}
