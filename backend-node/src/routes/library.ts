@@ -37,6 +37,21 @@ export default async function libraryRoutes(fastify: FastifyInstance) {
     }
   });
 
+  // 1b. GET RECENT JUDGMENTS (for the Legal Updates feed)
+  fastify.get('/documents/recent', { onRequest: [fastify.authenticate] }, async (request, reply) => {
+    try {
+      const documents = await prisma.legalDocument.findMany({
+        where: { docType: 'CASE' },
+        orderBy: [{ year: 'desc' }, { createdAt: 'desc' }],
+        take: 40,
+      });
+      return reply.send({ documents });
+    } catch (error) {
+      fastify.log.error(error);
+      return reply.status(500).send({ error: 'Failed to fetch recent judgments' });
+    }
+  });
+
   // 2. GET A SINGLE DOCUMENT (Fetches text from R2 and stitches chunks)
   fastify.get('/documents/:id', { onRequest: [fastify.authenticate] }, async (request, reply) => {
     try {
