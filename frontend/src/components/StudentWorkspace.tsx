@@ -97,6 +97,16 @@ export default function StudentWorkspace() {
 
   // Portfolio State
   const [portfolioStats, setPortfolioStats] = useState<any>(null);
+  const [portfolioProjects, setPortfolioProjects] = useState<any[]>([]);
+  const [portfolioDrafts, setPortfolioDrafts] = useState<any[]>([]);
+
+  // Project/Draft editing state
+  const [editingProject, setEditingProject] = useState<any>(null);
+  const [editProjTitle, setEditProjTitle] = useState("");
+  const [editProjDesc, setEditProjDesc] = useState("");
+  const [editingDraft, setEditingDraft] = useState<any>(null);
+  const [editDraftTitle, setEditDraftTitle] = useState("");
+  const [editDraftContent, setEditDraftContent] = useState("");
 
   // Student Profile State
   const [profileForm, setProfileForm] = useState<any>({
@@ -176,7 +186,7 @@ export default function StudentWorkspace() {
     }
   }, [activePage]);
 
-  // Fetch Portfolio Stats Effect
+  // Fetch Portfolio Stats + items Effect
   useEffect(() => {
     if (activePage === "portfolio") {
       const token = localStorage.getItem("sheriahub_token");
@@ -185,6 +195,18 @@ export default function StudentWorkspace() {
       })
         .then(res => res.json())
         .then(data => setPortfolioStats(data.stats))
+        .catch(err => console.error(err));
+      fetch("http://localhost:3001/api/v1/projects", {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(res => res.json())
+        .then(data => setPortfolioProjects(data.projects || []))
+        .catch(err => console.error(err));
+      fetch("http://localhost:3001/api/v1/drafts", {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(res => res.json())
+        .then(data => setPortfolioDrafts(data.drafts || []))
         .catch(err => console.error(err));
     }
   }, [activePage]);
@@ -581,6 +603,80 @@ export default function StudentWorkspace() {
       console.error(err);
       showToast("Error saving draft.");
     }
+  };
+
+  const startEditProject = (proj: any) => {
+    setEditingProject(proj);
+    setEditProjTitle(proj.title);
+    setEditProjDesc(proj.description || "");
+  };
+
+  const cancelEditProject = () => setEditingProject(null);
+
+  const updateProject = async () => {
+    if (!editingProject || !editProjTitle.trim()) return;
+    try {
+      const token = localStorage.getItem("sheriahub_token");
+      const res = await fetch(`http://localhost:3001/api/v1/projects/${editingProject.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ title: editProjTitle, description: editProjDesc })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setProjects(projects.map(p => p.id === editingProject.id ? data.project : p));
+        setEditingProject(null);
+        showToast("Project updated.");
+      }
+    } catch (err) { console.error(err); showToast("Error updating project."); }
+  };
+
+  const deleteProject = async (id: string) => {
+    try {
+      const token = localStorage.getItem("sheriahub_token");
+      const res = await fetch(`http://localhost:3001/api/v1/projects/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) { setProjects(projects.filter(p => p.id !== id)); showToast("Project deleted."); }
+    } catch (err) { console.error(err); showToast("Error deleting project."); }
+  };
+
+  const startEditDraft = (draft: any) => {
+    setEditingDraft(draft);
+    setEditDraftTitle(draft.title);
+    setEditDraftContent(draft.content);
+  };
+
+  const cancelEditDraft = () => setEditingDraft(null);
+
+  const updateDraft = async () => {
+    if (!editingDraft || !editDraftTitle.trim()) return;
+    try {
+      const token = localStorage.getItem("sheriahub_token");
+      const res = await fetch(`http://localhost:3001/api/v1/drafts/${editingDraft.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ title: editDraftTitle, content: editDraftContent })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setDrafts(drafts.map(d => d.id === editingDraft.id ? data.draft : d));
+        setEditingDraft(null);
+        showToast("Draft updated.");
+      }
+    } catch (err) { console.error(err); showToast("Error updating draft."); }
+  };
+
+  const deleteDraft = async (id: string) => {
+    try {
+      const token = localStorage.getItem("sheriahub_token");
+      const res = await fetch(`http://localhost:3001/api/v1/drafts/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) { setDrafts(drafts.filter(d => d.id !== id)); showToast("Draft deleted."); }
+    } catch (err) { console.error(err); showToast("Error deleting draft."); }
   };
 
   const sendMessage = async () => {
@@ -1265,13 +1361,28 @@ export default function StudentWorkspace() {
                   <p style={{ color: "var(--slate)" }}>No active projects yet. Create one above to get started.</p>
                 ) : (
                   projects.map((proj: any) => (
-                    <div className="panel" key={proj.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <div>
-                        <strong style={{ font: "16px Georgia,serif", display: "block" }}>{proj.title}</strong>
-                        <span style={{ fontSize: "12px", color: "var(--slate)" }}>{proj.description || "No description"}</span>
+                    editingProject?.id === proj.id ? (
+                      <div className="panel" key={proj.id}>
+                        <input className="mock-input" placeholder="Project title" value={editProjTitle} onChange={e => setEditProjTitle(e.target.value)} />
+                        <input className="mock-input" placeholder="Short description" value={editProjDesc} onChange={e => setEditProjDesc(e.target.value)} />
+                        <div style={{ display: "flex", gap: "8px" }}>
+                          <button className="primary" onClick={updateProject}>Save</button>
+                          <button className="pill-btn" onClick={cancelEditProject}>Cancel</button>
+                        </div>
                       </div>
-                      <span className="tag good">{proj.status}</span>
-                    </div>
+                    ) : (
+                      <div className="panel" key={proj.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" }} onClick={() => startEditProject(proj)}>
+                        <div>
+                          <strong style={{ font: "16px Georgia,serif", display: "block" }}>{proj.title}</strong>
+                          <span style={{ fontSize: "12px", color: "var(--slate)" }}>{proj.description || "No description"}</span>
+                        </div>
+                        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                          <span className="tag good">{proj.status}</span>
+                          <button className="pill-btn" onClick={(e) => { e.stopPropagation(); startEditProject(proj); }}>Edit</button>
+                          <button className="pill-btn" onClick={(e) => { e.stopPropagation(); deleteProject(proj.id); }}>Delete</button>
+                        </div>
+                      </div>
+                    )
                   ))
                 )}
               </div>
@@ -1304,13 +1415,28 @@ export default function StudentWorkspace() {
                   <p style={{ color: "var(--slate)" }}>No saved drafts yet.</p>
                 ) : (
                   drafts.map((draft: any) => (
-                    <div className="panel" key={draft.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <div>
-                        <strong style={{ font: "16px Georgia,serif", display: "block" }}>{draft.title}</strong>
-                        <span style={{ fontSize: "12px", color: "var(--slate)" }}>{draft.draftType}</span>
+                    editingDraft?.id === draft.id ? (
+                      <div className="panel" key={draft.id}>
+                        <input className="mock-input" placeholder="Draft title" value={editDraftTitle} onChange={e => setEditDraftTitle(e.target.value)} />
+                        <textarea className="mock-input" rows={5} value={editDraftContent} onChange={e => setEditDraftContent(e.target.value)}></textarea>
+                        <div style={{ display: "flex", gap: "8px" }}>
+                          <button className="primary" onClick={updateDraft}>Save</button>
+                          <button className="pill-btn" onClick={cancelEditDraft}>Cancel</button>
+                        </div>
                       </div>
-                      <span className="tag">{new Date(draft.updatedAt).toLocaleDateString()}</span>
-                    </div>
+                    ) : (
+                      <div className="panel" key={draft.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" }} onClick={() => startEditDraft(draft)}>
+                        <div>
+                          <strong style={{ font: "16px Georgia,serif", display: "block" }}>{draft.title}</strong>
+                          <span style={{ fontSize: "12px", color: "var(--slate)" }}>{draft.draftType}</span>
+                        </div>
+                        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                          <span className="tag">{new Date(draft.updatedAt).toLocaleDateString()}</span>
+                          <button className="pill-btn" onClick={(e) => { e.stopPropagation(); startEditDraft(draft); }}>Edit</button>
+                          <button className="pill-btn" onClick={(e) => { e.stopPropagation(); deleteDraft(draft.id); }}>Delete</button>
+                        </div>
+                      </div>
+                    )
                   ))
                 )}
               </div>
@@ -1517,28 +1643,55 @@ export default function StudentWorkspace() {
             <section className="page active">
               <div className="eyebrow">Supporting module · Academic portfolio</div>
               <h1 className="page-title">My Portfolio</h1>
-              <p className="page-desc">Curate research projects, case briefs, writing samples, completed courses, assessment outcomes, advocacy sessions and milestones.</p>
-              
+              <p className="page-desc">Your research projects and writing drafts — click any item to open and edit it.</p>
+
               {!portfolioStats ? (
-                <p style={{ color: "var(--slate)" }}>Loading your portfolio stats...</p>
+                <p style={{ color: "var(--slate)" }}>Loading your portfolio...</p>
               ) : (
-                <div className="feature-strip">
-                  <div className="feature-mini">
-                    <strong>Research projects</strong>
-                    <p style={{ fontSize: "24px", color: "var(--accent)", margin: "8px 0" }}>{portfolioStats.projects}</p>
-                    <p>Active projects created in your workspace.</p>
+                <>
+                  <div className="feature-strip">
+                    <div className="feature-mini">
+                      <strong>Research projects</strong>
+                      <p style={{ fontSize: "24px", color: "var(--accent)", margin: "8px 0" }}>{portfolioStats.projects}</p>
+                      <p>Active projects created in your workspace.</p>
+                    </div>
+                    <div className="feature-mini">
+                      <strong>Writing drafts</strong>
+                      <p style={{ fontSize: "24px", color: "var(--accent)", margin: "8px 0" }}>{portfolioStats.drafts}</p>
+                      <p>Saved legal drafts and case briefs.</p>
+                    </div>
                   </div>
-                  <div className="feature-mini">
-                    <strong>Writing drafts</strong>
-                    <p style={{ fontSize: "24px", color: "var(--accent)", margin: "8px 0" }}>{portfolioStats.drafts}</p>
-                    <p>Saved legal drafts and case briefs.</p>
+
+                  <div className="grid-main" style={{ gridTemplateColumns: "1fr 1fr", marginTop: "20px", alignItems: "start" }}>
+                    <div className="panel">
+                      <div className="panel-head"><h2>Research Projects</h2><button className="pill-btn" onClick={() => setActivePage("projects")}>Open →</button></div>
+                      {portfolioProjects.length === 0 ? (
+                        <p style={{ color: "var(--slate)" }}>No projects yet.</p>
+                      ) : (
+                        portfolioProjects.map((proj: any) => (
+                          <button key={proj.id} className="task" style={{ width: "100%", textAlign: "left", border: "none", cursor: "pointer", background: "transparent" }} onClick={() => setActivePage("projects")}>
+                            <span>{proj.title}</span>
+                            <span className="tag good">{proj.status}</span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+
+                    <div className="panel">
+                      <div className="panel-head"><h2>Writing Drafts</h2><button className="pill-btn" onClick={() => setActivePage("writing")}>Open →</button></div>
+                      {portfolioDrafts.length === 0 ? (
+                        <p style={{ color: "var(--slate)" }}>No drafts yet.</p>
+                      ) : (
+                        portfolioDrafts.map((draft: any) => (
+                          <button key={draft.id} className="task" style={{ width: "100%", textAlign: "left", border: "none", cursor: "pointer", background: "transparent" }} onClick={() => setActivePage("writing")}>
+                            <span>{draft.title}</span>
+                            <span className="tag">{new Date(draft.updatedAt).toLocaleDateString()}</span>
+                          </button>
+                        ))
+                      )}
+                    </div>
                   </div>
-                  <div className="feature-mini">
-                    <strong>Advocacy sessions</strong>
-                    <p style={{ fontSize: "24px", color: "var(--accent)", margin: "8px 0" }}>{portfolioStats.advocacySessions}</p>
-                    <p>Completed virtual courtroom exercises.</p>
-                  </div>
-                </div>
+                </>
               )}
             </section>
           )}
