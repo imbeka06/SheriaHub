@@ -28,6 +28,14 @@ type AuthContextType = {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// Mirror the session token into a cookie so server middleware can gate routes.
+function setTokenCookie(token: string) {
+  document.cookie = `sheriahub_token=${token}; path=/; max-age=604800; samesite=lax`;
+}
+function clearTokenCookie() {
+  document.cookie = "sheriahub_token=; path=/; max-age=0";
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -36,9 +44,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const token = localStorage.getItem("sheriahub_token");
     if (token) {
+      setTokenCookie(token);
       api.getMe(token)
         .then((data) => setUser(data.user))
-        .catch(() => localStorage.removeItem("sheriahub_token"))
+        .catch(() => {
+          localStorage.removeItem("sheriahub_token");
+          clearTokenCookie();
+        })
         .finally(() => setLoading(false));
     } else {
       setLoading(false);
@@ -48,17 +60,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (data: any) => {
     const res = await api.login(data);
     localStorage.setItem("sheriahub_token", res.token);
+    setTokenCookie(res.token);
     setUser(res.user);
   };
 
   const register = async (data: any) => {
     const res = await api.register(data);
     localStorage.setItem("sheriahub_token", res.token);
+    setTokenCookie(res.token);
     setUser(res.user);
   };
 
   const logout = () => {
     localStorage.removeItem("sheriahub_token");
+    clearTokenCookie();
     setUser(null);
   };
 
