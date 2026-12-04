@@ -112,3 +112,35 @@ model StudyCircle {
 
   @@index([ownerId])
 }
+
+model AcademicYear {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  order     Int      @default(0)
+  units     StudyUnit[]
+  createdAt DateTime @default(now())
+}
+
+model StudyUnit {
+  id        String   @id @default(uuid())
+  name      String
+  code      String?
+  yearId    String
+  year      AcademicYear @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  notes     StudyNote[]
+  createdAt DateTime @default(now())
+
+  @@index([yearId])
+}
+
+model StudyNote {
+  id        String   @id @default(uuid())
+  title     String
+  content   String   @db.Text
+  unitId    String
+  unit      StudyUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([unitId])
+}
