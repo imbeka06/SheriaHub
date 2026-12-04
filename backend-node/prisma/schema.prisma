@@ -150,6 +150,18 @@ model SharedNote {
   @@index([circleId])
 }
 
+model StudyTask {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  dueDate   String?
+  done      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
 model AcademicYear {
   id        String   @id @default(uuid())
   name      String   @unique
