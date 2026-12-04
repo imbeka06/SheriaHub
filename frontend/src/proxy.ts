@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 
 const PUBLIC_PREFIXES = ["/_next", "/favicon", "/api", "/fonts", "/images"];
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const token = request.cookies.get("sheriahub_token")?.value;
   const { pathname } = request.nextUrl;
 
