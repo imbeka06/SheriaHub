@@ -67,6 +67,11 @@ export default function StudentWorkspace() {
   // Legal Updates State
   const [legalUpdates, setLegalUpdates] = useState<any[]>([]);
 
+  // Planner (tasks) State
+  const [tasks, setTasks] = useState<any[]>([]);
+  const [newTaskTitle, setNewTaskTitle] = useState("");
+  const [newTaskDue, setNewTaskDue] = useState("");
+
   // Study Notes State
   const [years, setYears] = useState<any[]>([]);
   const [selectedYearId, setSelectedYearId] = useState<string | null>(null);
@@ -441,6 +446,53 @@ export default function StudentWorkspace() {
         .catch(err => console.error(err));
     }
   }, [activePage]);
+
+  // Fetch Planner Tasks Effect
+  useEffect(() => {
+    if (activePage === "learning-studio") {
+      const token = localStorage.getItem("sheriahub_token");
+      fetch("http://localhost:3001/api/v1/tasks", {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(res => res.json())
+        .then(data => setTasks(data.tasks || []))
+        .catch(err => console.error(err));
+    }
+  }, [activePage]);
+
+  const createTask = async () => {
+    if (!newTaskTitle.trim()) return;
+    try {
+      const token = localStorage.getItem("sheriahub_token");
+      const res = await fetch("http://localhost:3001/api/v1/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ title: newTaskTitle, dueDate: newTaskDue || undefined })
+      });
+      const data = await res.json();
+      if (res.ok) { setTasks([data.task, ...tasks]); setNewTaskTitle(""); setNewTaskDue(""); showToast("Task added."); }
+    } catch (err) { console.error(err); }
+  };
+
+  const toggleTask = async (id: string, done: boolean) => {
+    const token = localStorage.getItem("sheriahub_token");
+    const res = await fetch(`http://localhost:3001/api/v1/tasks/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ done })
+    });
+    const data = await res.json();
+    if (res.ok) setTasks(tasks.map(t => t.id === id ? data.task : t));
+  };
+
+  const deleteTask = async (id: string) => {
+    const token = localStorage.getItem("sheriahub_token");
+    const res = await fetch(`http://localhost:3001/api/v1/tasks/${id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (res.ok) setTasks(tasks.filter(t => t.id !== id));
+  };
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -1043,11 +1095,30 @@ export default function StudentWorkspace() {
 
               <div className={`tab-panel ${activeTab === "tab-planner" ? "active" : ""}`}>
                 <div className="mock-area">
-                  <h3>Upcoming Academic Milestones</h3>
-                  <div className="task"><span>Evidence Law · CAT revision</span><span className="tag urgent">In 4 days</span></div>
-                  <div className="task"><span>Moot skeleton argument submission</span><span className="tag">In 9 days</span></div>
-                  <div className="task"><span>Constitutional Law · reading target</span><span className="tag">Today</span></div>
+                  <h3>Add a study task</h3>
+                  <div style={{ display: "flex", gap: "8px" }}>
+                    <input className="mock-input" style={{ flex: 1 }} placeholder="Task (e.g. Evidence Law · CAT revision)" value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} />
+                    <input className="mock-input" style={{ width: "140px" }} placeholder="Due (optional)" value={newTaskDue} onChange={(e) => setNewTaskDue(e.target.value)} />
+                    <button className="primary" onClick={createTask}>Add</button>
+                  </div>
                 </div>
+
+                {tasks.length === 0 ? (
+                  <div className="mock-area"><p style={{ color: "var(--slate)" }}>No tasks yet. Add your first study task above.</p></div>
+                ) : (
+                  tasks.map((task: any) => (
+                    <div className="mock-area" key={task.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                        <input type="checkbox" checked={task.done} onChange={() => toggleTask(task.id, !task.done)} />
+                        <div>
+                          <span style={{ textDecoration: task.done ? "line-through" : "none", color: task.done ? "var(--slate)" : "inherit" }}>{task.title}</span>
+                          {task.dueDate ? <span style={{ fontSize: "11px", color: "var(--slate)", marginLeft: "8px" }}>· {task.dueDate}</span> : null}
+                        </div>
+                      </div>
+                      <button className="pill-btn" onClick={() => deleteTask(task.id)}>Delete</button>
+                    </div>
+                  ))
+                )}
               </div>
 
               <div className={`tab-panel ${activeTab === "tab-flash" ? "active" : ""}`}>
