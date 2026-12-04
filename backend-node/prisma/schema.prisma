@@ -103,14 +103,51 @@ model Flashcard {
 }
 
 model StudyCircle {
-  id          String   @id @default(uuid())
+  id          String        @id @default(uuid())
   name        String
   description String?
   ownerId     String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  members     CircleMember[]
+  sharedNotes SharedNote[]
+
+  @@index([ownerId])
+}
+
+model CircleMember {
+  id        String      @id @default(uuid())
+  circleId  String
+  userId    String
+  role      String      @default("MEMBER")
+  createdAt DateTime    @default(now())
+  circle    StudyCircle @relation(fields: [circleId], references: [id], onDelete: Cascade)
+
+  @@unique([circleId, userId])
+  @@index([userId])
+}
+
+model Friendship {
+  id          String   @id @default(uuid())
+  requesterId String
+  addresseeId String
+  status      String   @default("PENDING")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  @@index([ownerId])
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId])
+}
+
+model SharedNote {
+  id        String      @id @default(uuid())
+  circleId  String
+  noteId    String
+  sharedBy  String
+  createdAt DateTime    @default(now())
+  circle    StudyCircle @relation(fields: [circleId], references: [id], onDelete: Cascade)
+
+  @@index([circleId])
 }
 
 model AcademicYear {
